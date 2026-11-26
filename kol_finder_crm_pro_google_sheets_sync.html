@@ -1,0 +1,4139 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOL Finder &amp; CRM Pro (Google Sheets Sync)</title>
+
+  <!-- โหลดฟอนต์ภาษาไทย Prompt & Sarabun พร้อม System Fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- SheetJS สำหรับนำเข้า/ส่งออก Excel (.xlsx) พร้อม CSV Fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE RESET (100% SELF-CONTAINED CSS)
+       ========================================================================== */
+    :root {
+      --navy-950: #090e1a;
+      --navy-900: #0f172a;
+      --navy-800: #1e293b;
+      --navy-700: #334155;
+
+      --indigo-700: #4338ca;
+      --indigo-600: #4f46e5;
+      --indigo-500: #6366f1;
+      --indigo-100: #e0e7ff;
+      --indigo-50: #eef2ff;
+
+      --emerald-700: #047857;
+      --emerald-600: #059669;
+      --emerald-500: #10b981;
+      --emerald-100: #d1fae5;
+      --emerald-50: #ecfdf5;
+
+      --amber-600: #d97706;
+      --amber-500: #f59e0b;
+      --amber-100: #fef3c7;
+      --amber-50: #fffbeb;
+
+      --sky-600: #0284c7;
+      --sky-500: #0ea5e9;
+      --sky-100: #e0f2fe;
+      --sky-50: #f0f9ff;
+
+      --rose-600: #e11d48;
+      --rose-500: #f43f5e;
+      --rose-100: #ffe4e6;
+      --rose-50: #fff1f2;
+
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.22);
+
+      --font-sans: 'Sarabun', 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
+      --font-heading: 'Prompt', 'Sarabun', -apple-system, BlinkMacSystemFont, Tahoma, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      font-family: var(--font-sans);
+      background-color: var(--slate-50);
+      color: var(--slate-800);
+      line-height: 1.55;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: var(--font-heading);
+      color: var(--slate-900);
+      line-height: 1.3;
+    }
+
+    button, input, select, textarea {
+      font-family: var(--font-sans);
+      font-size: inherit;
+    }
+
+    a {
+      color: var(--indigo-600);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. STICKY HEADER BAR
+       ========================================================================== */
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-800) 100%);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--indigo-500), #818cf8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 18px;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-family: var(--font-heading);
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    /* Google Sheets Sync Status Badge (Clickable) */
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+    }
+
+    .sync-badge.connected {
+      background-color: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .sync-badge.connected:hover {
+      background-color: rgba(16, 185, 129, 0.28);
+    }
+
+    .sync-badge.local {
+      background-color: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .sync-badge.local:hover {
+      background-color: rgba(148, 163, 184, 0.26);
+      color: #ffffff;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--slate-400);
+      display: inline-block;
+    }
+
+    .sync-badge.connected .sync-dot {
+      background-color: var(--emerald-500);
+      box-shadow: 0 0 6px var(--emerald-500);
+    }
+
+    .sync-badge.syncing .sync-dot {
+      background-color: var(--amber-500);
+      animation: pulse 0.9s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--slate-400);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .main-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* ==========================================================================
+       3. BUTTONS
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      line-height: 1.25;
+      min-height: 36px;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--indigo-600);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--indigo-700);
+      transform: translateY(-1px);
+    }
+
+    .btn-emerald {
+      background-color: var(--emerald-600);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28);
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background-color: var(--emerald-700);
+      transform: translateY(-1px);
+    }
+
+    .btn-dark {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-dark:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .btn-dark-emerald {
+      background-color: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.36);
+    }
+
+    .btn-dark-emerald:hover:not(:disabled) {
+      background-color: rgba(16, 185, 129, 0.28);
+      color: #ffffff;
+    }
+
+    .btn-dark-amber {
+      background-color: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-dark-amber:hover:not(:disabled) {
+      background-color: rgba(245, 158, 11, 0.26);
+    }
+
+    .btn-secondary {
+      background-color: #ffffff;
+      color: var(--slate-700);
+      border-color: var(--slate-300);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--slate-100);
+      border-color: var(--slate-400);
+    }
+
+    .btn-soft-indigo {
+      background-color: var(--indigo-50);
+      color: var(--indigo-700);
+      border-color: var(--indigo-100);
+    }
+
+    .btn-soft-indigo:hover:not(:disabled) {
+      background-color: var(--indigo-100);
+    }
+
+    .btn-soft-emerald {
+      background-color: var(--emerald-50);
+      color: var(--emerald-700);
+      border-color: var(--emerald-100);
+    }
+
+    .btn-soft-emerald:hover:not(:disabled) {
+      background-color: var(--emerald-100);
+    }
+
+    .btn-soft-amber {
+      background-color: var(--amber-50);
+      color: var(--amber-600);
+      border-color: var(--amber-100);
+    }
+
+    .btn-soft-amber:hover:not(:disabled) {
+      background-color: var(--amber-100);
+    }
+
+    .btn-soft-rose {
+      background-color: var(--rose-50);
+      color: var(--rose-600);
+      border-color: var(--rose-100);
+    }
+
+    .btn-soft-rose:hover:not(:disabled) {
+      background-color: var(--rose-100);
+    }
+
+    .btn-danger {
+      background-color: var(--rose-600);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: #be123c;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      min-height: 30px;
+    }
+
+    .btn-icon {
+      padding: 6px;
+      min-width: 32px;
+      min-height: 32px;
+    }
+
+    /* ==========================================================================
+       4. PANELS & INSTANT URL CHECKER
+       ========================================================================== */
+    .panel {
+      background-color: #ffffff;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--slate-200);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+    }
+
+    .url-panel {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 1px solid #c7d2fe;
+      box-shadow: 0 4px 18px rgba(79, 70, 229, 0.08);
+    }
+
+    .url-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .url-panel-title {
+      font-family: var(--font-heading);
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--navy-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .url-panel-hint {
+      font-size: 12px;
+      color: var(--slate-500);
+    }
+
+    .url-input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .url-input-wrap {
+      flex: 1 1 320px;
+    }
+
+    .input-field, .select-field, .textarea-field {
+      width: 100%;
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--slate-300);
+      background-color: #ffffff;
+      color: var(--slate-900);
+      font-size: 14px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-field:focus, .select-field:focus, .textarea-field:focus {
+      outline: none;
+      border-color: var(--indigo-500);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .textarea-field {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    .url-result-card {
+      margin-top: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--slate-200);
+      background-color: #ffffff;
+      padding: 16px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .url-result-card.found {
+      border-left: 5px solid var(--emerald-500);
+      background-color: #fafffd;
+    }
+
+    .url-result-card.not-found {
+      border-left: 5px solid var(--indigo-500);
+      background-color: #faf9ff;
+    }
+
+    .url-result-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .url-result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--slate-200);
+    }
+
+    .url-quick-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    /* ==========================================================================
+       5. KPI CARDS ROW
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background-color: #ffffff;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--slate-200);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .kpi-label {
+      font-size: 13px;
+      color: var(--slate-500);
+      font-weight: 500;
+    }
+
+    .kpi-value {
+      font-family: var(--font-heading);
+      font-size: 25px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-top: 3px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+
+    .kpi-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      flex-shrink: 0;
+    }
+
+    .kpi-icon.indigo { background: var(--indigo-50); color: var(--indigo-600); }
+    .kpi-icon.emerald { background: var(--emerald-50); color: var(--emerald-600); }
+    .kpi-icon.amber { background: var(--amber-50); color: var(--amber-600); }
+    .kpi-icon.sky { background: var(--sky-50); color: var(--sky-600); }
+
+    /* ==========================================================================
+       6. SEARCH, FILTERS & QUICK CHIPS
+       ========================================================================== */
+    .filter-top-row {
+      display: grid;
+      grid-template-columns: 2fr repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .filter-bottom-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--slate-100);
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      padding: 6px 13px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--slate-200);
+      background-color: var(--slate-50);
+      color: var(--slate-700);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background-color: var(--slate-100);
+      border-color: var(--slate-300);
+    }
+
+    .pill-btn.active {
+      background-color: var(--indigo-600);
+      color: #ffffff;
+      border-color: var(--indigo-600);
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+    }
+
+    .view-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      background-color: var(--slate-100);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--slate-200);
+    }
+
+    .view-toggle button {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--slate-600);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .view-toggle button.active {
+      background-color: #ffffff;
+      color: var(--indigo-600);
+      box-shadow: var(--shadow-xs);
+    }
+
+    /* ==========================================================================
+       7. KOL CARDS GRID & BADGES
+       ========================================================================== */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .kol-card {
+      background-color: #ffffff;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--slate-200);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .kol-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: #c7d2fe;
+    }
+
+    .status-strip {
+      height: 5px;
+      width: 100%;
+    }
+
+    .kol-card-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .kol-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kol-identity {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .kol-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      background-color: var(--navy-800);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .kol-name {
+      font-family: var(--font-heading);
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .kol-identity:hover .kol-name {
+      color: var(--indigo-600);
+    }
+
+    .kol-meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      line-height: 1.4;
+    }
+
+    .tag-code {
+      background: var(--slate-100);
+      color: var(--slate-600);
+      font-family: monospace;
+    }
+
+    .tag-type {
+      background: var(--indigo-50);
+      color: var(--indigo-700);
+    }
+
+    .plat-tiktok { background: #111827; color: #ffffff; }
+    .plat-instagram { background: #e1306c; color: #ffffff; }
+    .plat-youtube { background: #dc2626; color: #ffffff; }
+    .plat-facebook { background: #2563eb; color: #ffffff; }
+    .plat-lemon8 { background: #facc15; color: #1e293b; }
+    .plat-x { background: #334155; color: #ffffff; }
+    .plat-other { background: #64748b; color: #ffffff; }
+
+    .st-bar-green { background-color: var(--emerald-500); }
+    .st-bar-amber { background-color: var(--amber-500); }
+    .st-bar-sky { background-color: var(--sky-500); }
+    .st-bar-gray { background-color: var(--slate-400); }
+    .st-bar-red { background-color: var(--rose-500); }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .st-badge-green { background: var(--emerald-50); color: var(--emerald-700); border: 1px solid #a7f3d0; }
+    .st-badge-amber { background: var(--amber-50); color: #b45309; border: 1px solid #fde68a; }
+    .st-badge-sky { background: var(--sky-50); color: #0369a1; border: 1px solid #bae6fd; }
+    .st-badge-gray { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .st-badge-red { background: var(--rose-50); color: #be123c; border: 1px solid #fecdd3; }
+
+    .kol-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stars {
+      color: #f59e0b;
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    .stars-muted {
+      color: var(--slate-300);
+    }
+
+    .kol-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--slate-500);
+    }
+
+    .metric-val {
+      font-family: var(--font-heading);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-top: 2px;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--indigo-600);
+    }
+
+    .metric-updated {
+      font-size: 10.5px;
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+
+    .kol-notes-box {
+      background-color: #fffdf5;
+      border: 1px solid #fef3c7;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      color: var(--slate-700);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .kol-card-actions {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--slate-100);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-contact-copy {
+      flex: 1 1 130px;
+      justify-content: flex-start;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ==========================================================================
+       8. TABLE VIEW & EMPTY STATES
+       ========================================================================== */
+    .table-wrapper {
+      background-color: #ffffff;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--slate-200);
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+      font-size: 13.5px;
+    }
+
+    .data-table th {
+      background-color: var(--slate-50);
+      color: var(--slate-600);
+      font-weight: 700;
+      text-align: left;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--slate-200);
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--slate-100);
+      vertical-align: middle;
+    }
+
+    .data-table tbody tr:hover {
+      background-color: #f8faff;
+    }
+
+    .text-right { text-align: right !important; }
+    .text-center { text-align: center !important; }
+
+    .empty-state {
+      background-color: #ffffff;
+      border: 2px dashed var(--slate-300);
+      border-radius: var(--radius-lg);
+      padding: 48px 24px;
+      text-align: center;
+      max-width: 660px;
+      margin: 12px auto;
+    }
+
+    .empty-icon {
+      font-size: 44px;
+      margin-bottom: 10px;
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* ==========================================================================
+       9. MODALS, FORMS, TOGGLE SWITCH & CODE BLOCK
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.15s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-dialog {
+      background-color: #ffffff;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 760px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.18s ease;
+    }
+
+    .modal-dialog.modal-sm { max-width: 460px; }
+    .modal-dialog.modal-md { max-width: 620px; }
+    .modal-dialog.modal-lg { max-width: 880px; }
+
+    @keyframes slideUp {
+      from { transform: translateY(12px); opacity: 0.9; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      background-color: var(--navy-900);
+      color: #ffffff;
+      padding: 15px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .modal-header h2 {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-footer {
+      padding: 13px 20px;
+      background-color: var(--slate-50);
+      border-top: 1px solid var(--slate-200);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group.full-span {
+      grid-column: 1 / -1;
+    }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--slate-700);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--slate-500);
+    }
+
+    /* Toggle Switch */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--slate-300);
+      transition: 0.2s;
+      border-radius: 24px;
+    }
+
+    .switch-slider::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      transition: 0.2s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .switch input:checked + .switch-slider {
+      background-color: var(--emerald-500);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(20px);
+    }
+
+    /* Guide Accordion & Code Box */
+    .guide-box {
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .guide-toggle {
+      width: 100%;
+      background-color: var(--slate-50);
+      border: none;
+      padding: 11px 14px;
+      text-align: left;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--slate-800);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .guide-toggle:hover {
+      background-color: var(--slate-100);
+    }
+
+    .guide-content {
+      padding: 14px;
+      border-top: 1px solid var(--slate-200);
+      font-size: 13px;
+      color: var(--slate-700);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .guide-steps {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .code-pre {
+      background-color: var(--navy-900);
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      max-height: 190px;
+      overflow: auto;
+      line-height: 1.5;
+      white-space: pre;
+    }
+
+    /* Alert Boxes */
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .alert-indigo { background: var(--indigo-50); border: 1px solid var(--indigo-100); color: var(--navy-800); }
+    .alert-emerald { background: var(--emerald-50); border: 1px solid #a7f3d0; color: #065f46; }
+    .alert-amber { background: var(--amber-50); border: 1px solid #fde68a; color: #92400e; }
+    .alert-rose { background: var(--rose-50); border: 1px solid #fecdd3; color: #9f1239; }
+
+    /* Detail Stats & Campaign Table */
+    .detail-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .detail-stat-box {
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .detail-info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .info-card {
+      background-color: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .campaign-form-box {
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .campaign-form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .campaign-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+    }
+
+    .campaign-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+      font-size: 12.5px;
+    }
+
+    .campaign-table th {
+      background: var(--slate-100);
+      padding: 9px 10px;
+      text-align: left;
+      color: var(--slate-700);
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    .campaign-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--slate-100);
+    }
+
+    /* Progress Bar & Bulk Log */
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background-color: var(--slate-100);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--slate-200);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--indigo-600), var(--indigo-500));
+      border-radius: var(--radius-full);
+      transition: width 0.25s ease;
+    }
+
+    .bulk-log {
+      max-height: 180px;
+      overflow-y: auto;
+      background-color: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--slate-200);
+      padding-bottom: 10px;
+    }
+
+    /* ==========================================================================
+       10. TOAST NOTIFICATIONS
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 390px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background-color: var(--navy-900);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-left: 4px solid var(--indigo-500);
+      animation: slideInRight 0.2s ease;
+    }
+
+    .toast.success { border-left-color: var(--emerald-500); }
+    .toast.error { border-left-color: var(--rose-500); }
+    .toast.warning { border-left-color: var(--amber-500); }
+
+    @keyframes slideInRight {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* ==========================================================================
+       11. RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .filter-top-row { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .header-inner { padding: 12px 14px; }
+      .main-container { padding: 14px; gap: 14px; }
+      .panel { padding: 14px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .kpi-card { padding: 14px; }
+      .kpi-value { font-size: 21px; }
+      .filter-top-row { grid-template-columns: 1fr 1fr; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .form-grid-2, .detail-info-grid, .campaign-form-grid { grid-template-columns: 1fr; }
+      .detail-stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .toast-container { left: 14px; right: 14px; bottom: 14px; max-width: none; }
+    }
+
+    @media (max-width: 480px) {
+      .kpi-grid, .filter-top-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 1. STICKY HEADER BAR ==================== -->
+  <header class="sticky-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-logo">K</div>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-title">KOL Finder &amp; CRM Pro</span>
+            <button type="button" id="syncStatusBadge" class="sync-badge local" title="คลิกเพื่อตั้งค่าการเชื่อมต่อ Google Sheets">
+              <span class="sync-dot"></span>
+              <span id="syncBadgeText">โหมดบันทึกในเครื่อง</span>
+            </button>
+          </div>
+          <div class="brand-sub">
+            <span>ระบบค้นหาและจัดการฐานข้อมูล KOL / KOC</span>
+            <span>•</span>
+            <span id="lastSavedLabel">ยังไม่ได้บันทึก</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnAddKol" class="btn btn-primary" title="เพิ่มรายชื่อ KOL ใหม่">+ เพิ่ม KOL</button>
+        <button id="btnGoogleSheets" class="btn btn-dark-emerald" title="ตั้งค่าการเชื่อมต่อฐานข้อมูล Google Sheets">📊 เชื่อม Google Sheets</button>
+        <button id="btnPullFromSheet" class="btn btn-dark hidden" title="ดึงข้อมูลล่าสุดจาก Google Sheets">☁️ ดึงข้อมูลจาก Sheet</button>
+        <button id="btnBulkUpdate" class="btn btn-dark-amber" title="อัปเดตยอด TikTok ทั้งหมดผ่าน RapidAPI">🔄 อัปเดตยอดทั้งหมด</button>
+
+        <label class="btn btn-dark" style="cursor:pointer;" title="นำเข้าข้อมูลจากไฟล์ Excel (.xlsx / .csv)">
+          <span>📥 นำเข้า Excel</span>
+          <input type="file" id="excelImportInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+
+        <button id="btnExportExcel" class="btn btn-dark" title="ส่งออกข้อมูลทั้งหมดเป็นไฟล์ Excel">📤 ส่งออก Excel</button>
+        <button id="btnDownloadTemplate" class="btn btn-dark" title="โหลดไฟล์ต้นแบบ Excel เฉพาะของเว็บนี้">📄 โหลดไฟล์ต้นแบบ</button>
+        <button id="btnApiSettings" class="btn btn-dark" title="ตั้งค่า RapidAPI Key สำหรับดึงยอด TikTok สด">
+          <span id="apiBtnLabel">🔑 API Key</span>
+        </button>
+        <button id="btnSaveAll" class="btn btn-emerald" title="บันทึกข้อมูลทั้งหมดลงเครื่องและขึ้น Google Sheets">💾 บันทึกทั้งหมด</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="main-container">
+
+    <!-- ==================== 2. INSTANT URL CHECKER & QUICK-SAVE BAR ==================== -->
+    <section class="panel url-panel" aria-label="วางลิงก์ URL เช็กสถานะ">
+      <div class="url-panel-head">
+        <div class="url-panel-title">🔎 วางลิงก์ URL เช็กสถานะปัจจุบัน &amp; บันทึกด่วน</div>
+        <span class="url-panel-hint">รองรับ TikTok, IG, YouTube, Facebook, Lemon8, X • ตรวจจับ @username และเช็กฐานข้อมูลทันที</span>
+      </div>
+
+      <div class="url-input-row">
+        <div class="url-input-wrap">
+          <input
+            type="url"
+            id="quickUrlInput"
+            class="input-field"
+            placeholder="วางลิงก์โปรไฟล์ที่นี่ เช่น https://www.tiktok.com/@call__myname"
+          />
+        </div>
+        <button type="button" id="btnCheckUrl" class="btn btn-primary">🔍 เช็กสถานะ</button>
+        <button type="button" id="btnClearUrl" class="btn btn-secondary hidden">ล้าง</button>
+      </div>
+
+      <div id="urlResultContainer" class="hidden"></div>
+    </section>
+
+    <!-- ==================== 3. KPI SUMMARY ROW (4 CARDS) ==================== -->
+    <section class="kpi-grid" aria-label="สรุปภาพรวม KPI">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">KOL / KOC ทั้งหมด</div>
+          <div id="kpiTotal" class="kpi-value">0</div>
+          <div id="kpiFilteredSub" class="kpi-sub">แสดงผล 0 ราย</div>
+        </div>
+        <div class="kpi-icon indigo">👥</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">แนะนำจ้างซ้ำ</div>
+          <div id="kpiRepeat" class="kpi-value" style="color:var(--emerald-600);">0</div>
+          <div id="kpiRepeatPct" class="kpi-sub">0% ของทั้งหมด</div>
+        </div>
+        <div class="kpi-icon emerald">⭐</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">เรทราคาเฉลี่ย</div>
+          <div id="kpiAvgRate" class="kpi-value">฿0</div>
+          <div class="kpi-sub">บาท / งาน</div>
+        </div>
+        <div class="kpi-icon amber">💰</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">งบแคมเปญสะสม</div>
+          <div id="kpiTotalSpend" class="kpi-value">฿0</div>
+          <div id="kpiCampCount" class="kpi-sub">จาก 0 แคมเปญ</div>
+        </div>
+        <div class="kpi-icon sky">📊</div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. SEARCH, FILTERS & QUICK CHIPS ==================== -->
+    <section class="panel" aria-label="ค้นหาและตัวกรอง">
+      <div class="filter-top-row">
+        <input type="text" id="searchInput" class="input-field" placeholder="🔍 ค้นหาชื่อช่อง, รหัส, หมายเหตุ, ข้อมูลติดต่อ..." />
+
+        <select id="filterCategory" class="select-field" aria-label="หมวดหมู่">
+          <option value="">ทุกหมวดหมู่</option>
+        </select>
+
+        <select id="filterPlatform" class="select-field" aria-label="แพลตฟอร์ม">
+          <option value="">ทุกแพลตฟอร์ม</option>
+          <option value="TikTok">TikTok</option>
+          <option value="Instagram">Instagram</option>
+          <option value="YouTube">YouTube</option>
+          <option value="Facebook">Facebook</option>
+          <option value="Lemon8">Lemon8</option>
+          <option value="X">X (Twitter)</option>
+        </select>
+
+        <select id="filterTier" class="select-field" aria-label="ระดับ Tier">
+          <option value="">ทุก Tier</option>
+          <option value="Nano">Nano (&lt;10K)</option>
+          <option value="Micro">Micro (10K–100K)</option>
+          <option value="Mid-Tier">Mid-Tier (100K–500K)</option>
+          <option value="Macro">Macro (500K–1M)</option>
+          <option value="Mega">Mega (≥1M)</option>
+        </select>
+
+        <select id="filterStatus" class="select-field" aria-label="สถานะ">
+          <option value="">ทุกสถานะ</option>
+          <option value="เคยร่วมงาน-แนะนำซ้ำ">เคยร่วมงาน-แนะนำซ้ำ</option>
+          <option value="เคยร่วมงาน-ปานกลาง">เคยร่วมงาน-ปานกลาง</option>
+          <option value="เคยทักแล้ว-รอโอกาส">เคยทักแล้ว-รอโอกาส</option>
+          <option value="ยังไม่เคยร่วมงาน">ยังไม่เคยร่วมงาน</option>
+          <option value="ไม่แนะนำ/Blacklist">ไม่แนะนำ/Blacklist</option>
+        </select>
+
+        <input type="number" id="filterMaxBudget" class="input-field" min="0" step="500" placeholder="งบสูงสุด (บาท)" />
+      </div>
+
+      <div class="filter-bottom-row">
+        <div class="pill-group">
+          <button type="button" class="pill-btn" data-quick-filter="repeat">⭐ แนะนำจ้างซ้ำ</button>
+          <button type="button" class="pill-btn" data-quick-filter="under10k">💰 งบไม่เกิน 10,000 บาท</button>
+          <button type="button" id="btnResetFilters" class="pill-btn">ล้างตัวกรอง</button>
+        </div>
+
+        <div class="view-tools">
+          <button type="button" id="btnLoadSample" class="btn btn-soft-indigo btn-sm">✨ โหลดข้อมูลตัวอย่าง 12 รายชื่อ</button>
+          <button type="button" id="btnClearSample" class="btn btn-soft-rose btn-sm hidden">🗑️ ลบข้อมูลตัวอย่าง</button>
+
+          <div class="view-toggle" role="group" aria-label="สลับมุมมอง">
+            <button type="button" id="btnViewCard" class="active">🗂️ การ์ด</button>
+            <button type="button" id="btnViewTable">📋 ตาราง</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. KOL LIST AREA ==================== -->
+    <section id="contentArea" aria-label="รายชื่อ KOL/KOC">
+      <!-- Empty DB State -->
+      <div id="emptyDbState" class="empty-state hidden">
+        <div class="empty-icon">📂</div>
+        <h2>ยังไม่มีข้อมูล KOL ในฐานข้อมูล</h2>
+        <p style="color:var(--slate-500); margin-top:8px;">
+          เริ่มต้นใช้งานได้ทันทีด้วยการโหลดข้อมูลตัวอย่าง 12 รายชื่อ, เชื่อม Google Sheets ของคุณ, วางลิงก์ URL ด้านบน หรือนำเข้าจาก Excel
+        </p>
+        <div class="empty-actions">
+          <button type="button" id="btnLoadSampleEmpty" class="btn btn-primary">✨ โหลดข้อมูลตัวอย่าง 12 รายชื่อ</button>
+          <button type="button" id="btnSheetEmpty" class="btn btn-emerald">📊 เชื่อม Google Sheets</button>
+          <button type="button" id="btnAddKolEmpty" class="btn btn-secondary">+ เพิ่ม KOL คนแรก</button>
+        </div>
+      </div>
+
+      <!-- Empty Filter State -->
+      <div id="emptyFilterState" class="empty-state hidden">
+        <div class="empty-icon">🔍</div>
+        <h2>ไม่พบรายชื่อที่ตรงกับตัวกรอง</h2>
+        <p style="color:var(--slate-500); margin-top:8px;">ลองปรับคำค้นหาหรือกดล้างตัวกรองเพื่อดูรายชื่อทั้งหมดครับ</p>
+        <div class="empty-actions">
+          <button type="button" id="btnResetFiltersEmpty" class="btn btn-primary">ล้างตัวกรองทั้งหมด</button>
+        </div>
+      </div>
+
+      <!-- Card View -->
+      <div id="cardViewContainer" class="cards-grid"></div>
+
+      <!-- Table View -->
+      <div id="tableViewContainer" class="table-wrapper hidden">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ช่อง / รหัส</th>
+              <th>ประเภท &amp; หมวดหมู่</th>
+              <th>แพลตฟอร์ม</th>
+              <th class="text-right">ผู้ติดตาม / Tier</th>
+              <th class="text-right">ER%</th>
+              <th class="text-right">เรทเริ่มต้น</th>
+              <th>สถานะ / คะแนน</th>
+              <th class="text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL 1: GOOGLE SHEETS SYNC SETUP ==================== -->
+  <div id="gsheetModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h2>📊 เชื่อมต่อฐานข้อมูล Google Sheets</h2>
+        <button type="button" class="modal-close" data-close-modal="gsheetModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="gsheetStatusBox" class="alert-box alert-indigo">
+          เชื่อม Google Sheets ของคุณเป็นฐานข้อมูล Cloud ฟรี 100% ข้อมูลไม่หายเมื่อเปลี่ยนเครื่อง และเปิดดู/แก้ไขในตาราง Google Sheets ได้ตลอดเวลา
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="gsheetUrlInput">Google Apps Script Web App URL</label>
+          <input
+            type="url"
+            id="gsheetUrlInput"
+            class="input-field"
+            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+          />
+          <span class="form-hint">วางลิงก์ที่ลงท้ายด้วย <code>/exec</code> ที่ได้จากการ Deploy Web App ใน Google Sheets</span>
+        </div>
+
+        <!-- Auto-Sync Toggle -->
+        <div class="switch-row">
+          <div>
+            <div style="font-weight:700; font-size:13.5px; color:var(--slate-900);">บันทึกขึ้น Google Sheets อัตโนมัติ (Auto-Sync)</div>
+            <div style="font-size:12px; color:var(--slate-500);">ซิงก์ข้อมูลขึ้น Sheet ทุกครั้งที่เพิ่ม แก้ไข ลบ หรืออัปเดตยอด</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="gsheetAutoSyncToggle" checked />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Primary Sync Action Buttons -->
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button type="button" id="btnTestAndPullSheet" class="btn btn-primary" style="flex:1 1 200px;">
+            ☁️ ทดสอบและดึงข้อมูลจาก Sheet
+          </button>
+          <button type="button" id="btnPushToSheetNow" class="btn btn-emerald" style="flex:1 1 200px;">
+            ⬆️ บันทึกข้อมูลปัจจุบันขึ้น Sheet ทันที
+          </button>
+        </div>
+
+        <!-- Empty Sheet Prompt (Shown when GET succeeds with 0 rows) -->
+        <div id="gsheetEmptyPrompt" class="alert-box alert-emerald hidden">
+          <strong>เชื่อมต่อสำเร็จ!</strong> แต่ใน Google Sheets ยังไม่มีข้อมูล ต้องการส่งข้อมูลปัจจุบันในเว็บขึ้นไปเก็บใน Sheet เลยไหมครับ?
+          <div style="margin-top:8px;">
+            <button type="button" id="btnPushLocalAfterEmpty" class="btn btn-emerald btn-sm">⬆️ ส่งข้อมูลปัจจุบันขึ้น Sheet เลย</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Quick Guide + Copy Apps Script -->
+        <div class="guide-box">
+          <button type="button" id="btnToggleGuide" class="guide-toggle">
+            <span>📖 วิธีตั้งค่า Google Sheets ใน 2 นาที (พร้อมโค้ด Apps Script)</span>
+            <span id="guideArrow">▼</span>
+          </button>
+          <div id="gsheetGuideContent" class="guide-content hidden">
+            <ol class="guide-steps">
+              <li>เปิด <strong>Google Sheets</strong> สร้างไฟล์ใหม่ (ตั้งชื่อเช่น <em>KOL Database</em>)</li>
+              <li>ไปที่เมนูด้านบน <strong>Extensions (ส่วนขยาย) &gt; Apps Script</strong></li>
+              <li>ลบโค้ดเดิมในหน้าต่างออกทั้งหมด แล้วกดปุ่ม <strong>"📋 คัดลอกโค้ด Apps Script"</strong> ด้านล่างไปวางแทนแล้วกด <strong>Save (💾)</strong></li>
+              <li>กดปุ่ม <strong>Deploy (การทำให้ใช้งานได้) &gt; New deployment</strong></li>
+              <li>กดรูปฟันเฟืองเลือกประเภท <strong>Web app</strong> &gt; ตรง <em>Execute as</em> เลือก <strong>Me</strong> &gt; ตรง <em>Who has access</em> เลือก <strong>Anyone (ทุกคน)</strong> แล้วกด <strong>Deploy</strong></li>
+              <li>กดอนุญาตสิทธิ์ (Authorize access) &gt; คัดลอก <strong>Web app URL</strong> ที่ลงท้ายด้วย <code>/exec</code> มาวางในช่องด้านบนได้เลย!</li>
+            </ol>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+              <strong style="font-size:12.5px;">โค้ด Google Apps Script (สร้างแท็บ KOL_Database &amp; Campaign_History ให้อัตโนมัติ):</strong>
+              <button type="button" id="btnCopyAppsScript" class="btn btn-soft-emerald btn-sm">📋 คัดลอกโค้ด Apps Script</button>
+            </div>
+            <pre id="appsScriptPreview" class="code-pre"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" id="btnDisconnectSheet" class="btn btn-soft-rose hidden">ยกเลิกการเชื่อมต่อ</button>
+        <div style="display:flex; gap:8px; margin-left:auto;">
+          <button type="button" class="btn btn-secondary" data-close-modal="gsheetModal">ปิดหน้าต่าง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: ADD / EDIT KOL ==================== -->
+  <div id="kolFormModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="kolFormTitle">เพิ่มรายชื่อ KOL / KOC ใหม่</h2>
+        <button type="button" class="modal-close" data-close-modal="kolFormModal">&times;</button>
+      </div>
+
+      <form id="kolForm" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+        <div class="modal-body">
+          <input type="hidden" id="formEditId" />
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="fId">รหัส KOL</label>
+              <input type="text" id="fId" class="input-field" placeholder="เช่น KOL-013" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fName">ชื่อช่อง / ชื่อ KOL *</label>
+              <input type="text" id="fName" class="input-field" required placeholder="เช่น มิ้นท์สายสกินแคร์" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fType">ประเภท</label>
+              <select id="fType" class="select-field">
+                <option value="KOL">KOL</option>
+                <option value="KOC">KOC</option>
+                <option value="Influencer">Influencer</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fCategory">หมวดหมู่</label>
+              <input type="text" id="fCategory" list="categorySuggestions" class="input-field" placeholder="เช่น Beauty &amp; Skincare" />
+              <datalist id="categorySuggestions">
+                <option value="Beauty &amp; Skincare"></option>
+                <option value="Food &amp; Cafe"></option>
+                <option value="Fashion"></option>
+                <option value="Lifestyle"></option>
+                <option value="Tech &amp; Gadget"></option>
+                <option value="Home &amp; Living"></option>
+                <option value="Health &amp; Fitness"></option>
+                <option value="Mom &amp; Kids"></option>
+                <option value="Travel"></option>
+                <option value="Finance &amp; Business"></option>
+              </datalist>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fPlatform">แพลตฟอร์มหลัก</label>
+              <select id="fPlatform" class="select-field">
+                <option value="TikTok">TikTok</option>
+                <option value="Instagram">Instagram</option>
+                <option value="YouTube">YouTube</option>
+                <option value="Facebook">Facebook</option>
+                <option value="Lemon8">Lemon8</option>
+                <option value="X">X</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fUrl">ลิงก์ช่อง (URL)</label>
+              <input type="url" id="fUrl" class="input-field" placeholder="https://www.tiktok.com/@username" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fFollowers">จำนวนผู้ติดตาม (Followers)</label>
+              <input type="number" id="fFollowers" class="input-field" min="0" value="0" />
+              <span id="fTierPreview" class="form-hint">ระดับ Tier อัตโนมัติ: Nano</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fER">Engagement Rate (%)</label>
+              <input type="number" id="fER" class="input-field" min="0" step="0.1" value="0" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fContactName">ชื่อผู้ติดต่อ / สังกัด</label>
+              <input type="text" id="fContactName" class="input-field" placeholder="เช่น ติดต่อตรง หรือ คุณจอย (ผจก.)" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fContactChannel">ช่องทางติดต่อหลัก</label>
+              <select id="fContactChannel" class="select-field">
+                <option value="Line">Line</option>
+                <option value="Email">Email</option>
+                <option value="Phone">เบอร์โทรศัพท์</option>
+                <option value="DM">Direct Message (DM)</option>
+                <option value="Agency">ผ่าน Agency</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fContactInfo">ข้อมูลติดต่อ (Line ID / เบอร์ / อีเมล)</label>
+              <input type="text" id="fContactInfo" class="input-field" placeholder="เช่น @mintglow_work" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fRate">เรทราคาเริ่มต้น (บาท)</label>
+              <input type="number" id="fRate" class="input-field" min="0" step="100" value="0" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fStatus">สถานะการร่วมงาน</label>
+              <select id="fStatus" class="select-field">
+                <option value="ยังไม่เคยร่วมงาน">ยังไม่เคยร่วมงาน</option>
+                <option value="เคยทักแล้ว-รอโอกาส">เคยทักแล้ว-รอโอกาส</option>
+                <option value="เคยร่วมงาน-แนะนำซ้ำ">เคยร่วมงาน-แนะนำซ้ำ</option>
+                <option value="เคยร่วมงาน-ปานกลาง">เคยร่วมงาน-ปานกลาง</option>
+                <option value="ไม่แนะนำ/Blacklist">ไม่แนะนำ/Blacklist</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fRating">คะแนนความประทับใจ (1–5 ดาว)</label>
+              <select id="fRating" class="select-field">
+                <option value="5">★★★★★ (5 - ดีเยี่ยม แนะนำซ้ำ)</option>
+                <option value="4">★★★★☆ (4 - ดี)</option>
+                <option value="3" selected>★★★☆☆ (3 - ปานกลาง)</option>
+                <option value="2">★★☆☆☆ (2 - ควรพิจารณา)</option>
+                <option value="1">★☆☆☆☆ (1 - ไม่แนะนำ)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fLastWorked">วันที่ร่วมงานล่าสุด</label>
+              <input type="date" id="fLastWorked" class="input-field" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="fDeliverables">รูปแบบงานที่ถนัด (Deliverables)</label>
+              <input type="text" id="fDeliverables" class="input-field" placeholder="เช่น คลิปรีวิว 60 วิ, ปักตะกร้า TikTok Shop" />
+            </div>
+
+            <div class="form-group full-span">
+              <label class="form-label" for="fNotes">หมายเหตุ / นิสัยการทำงาน</label>
+              <textarea id="fNotes" class="textarea-field" placeholder="เช่น ตอบไว ส่งดราฟต์ตรงเวลา แก้งานง่าย..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="kolFormModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-emerald">💾 บันทึกลงระบบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: KOL DETAIL & CAMPAIGN HISTORY ==================== -->
+  <div id="kolDetailModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailName">รายละเอียด KOL</h2>
+          <div id="detailSub" style="font-size:12px; color:#cbd5e1; margin-top:2px;">-</div>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="kolDetailModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span id="detailStatusBadge" class="status-badge"></span>
+            <span id="detailStars" class="stars"></span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" id="btnDetailUpdateFollowers" class="btn btn-soft-amber btn-sm">🔄 อัปเดตยอดผู้ติดตาม</button>
+            <button type="button" id="btnDetailOutreach" class="btn btn-primary btn-sm">💬 ข้อความทักงาน</button>
+            <button type="button" id="btnDetailEdit" class="btn btn-secondary btn-sm">✏️ แก้ไขข้อมูล</button>
+          </div>
+        </div>
+
+        <div class="detail-stats-grid">
+          <div class="detail-stat-box">
+            <div class="metric-label">ผู้ติดตาม (Followers)</div>
+            <div id="detailFollowers" class="metric-val" style="font-size:19px;">0</div>
+            <div id="detailUpdatedAt" class="metric-updated">ยังไม่เคยอัปเดต</div>
+          </div>
+          <div class="detail-stat-box">
+            <div class="metric-label">ระดับ Tier / ER%</div>
+            <div id="detailTier" class="metric-val" style="font-size:19px; color:var(--indigo-600);">Nano</div>
+            <div id="detailER" class="metric-updated">ER: 0%</div>
+          </div>
+          <div class="detail-stat-box">
+            <div class="metric-label">เรทราคาเริ่มต้น</div>
+            <div id="detailRate" class="metric-val" style="font-size:19px;">฿0</div>
+            <div class="metric-updated">บาท / งาน</div>
+          </div>
+          <div class="detail-stat-box">
+            <div class="metric-label">CPV เฉลี่ย</div>
+            <div id="detailAvgCpv" class="metric-val" style="font-size:19px; color:var(--emerald-600);">-</div>
+            <div class="metric-updated">บาท / วิว</div>
+          </div>
+        </div>
+
+        <div class="detail-info-grid">
+          <div class="info-card">
+            <div style="font-weight:700; color:var(--slate-900);">📞 ข้อมูลการติดต่อ</div>
+            <div>ผู้ติดต่อ: <strong id="detailContactName">-</strong></div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <span id="detailContactInfo" style="background:var(--indigo-50); color:var(--indigo-700); padding:4px 8px; border-radius:6px; font-weight:600;">-</span>
+              <button type="button" id="btnDetailCopyContact" class="btn btn-secondary btn-sm">📋 คัดลอก</button>
+            </div>
+            <div>ลิงก์ช่อง: <a id="detailUrlLink" href="#" target="_blank" rel="noopener noreferrer">-</a></div>
+          </div>
+
+          <div class="info-card">
+            <div style="font-weight:700; color:var(--slate-900);">📝 รูปแบบงาน &amp; หมายเหตุ</div>
+            <div>รูปแบบงานที่ถนัด: <span id="detailDeliverables">-</span></div>
+            <div>ร่วมงานล่าสุด: <span id="detailLastWorked">-</span></div>
+            <div>หมายเหตุ: <span id="detailNotes">-</span></div>
+          </div>
+        </div>
+
+        <!-- Campaign History -->
+        <div style="border-top:1px solid var(--slate-200); padding-top:14px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <h3 style="font-size:15px;">📊 ประวัติแคมเปญ &amp; คำนวณ CPV อัตโนมัติ</h3>
+            <span id="detailCampaignSummary" style="font-size:12.5px; color:var(--slate-500);">0 แคมเปญ</span>
+          </div>
+
+          <form id="campaignForm" class="campaign-form-box">
+            <div class="campaign-form-grid">
+              <input type="text" id="cName" class="input-field" required placeholder="ชื่อแคมเปญ *" />
+              <input type="date" id="cDate" class="input-field" />
+              <select id="cPlatform" class="select-field">
+                <option value="TikTok">TikTok</option>
+                <option value="Instagram">Instagram</option>
+                <option value="YouTube">YouTube</option>
+                <option value="Facebook">Facebook</option>
+                <option value="Lemon8">Lemon8</option>
+                <option value="X">X</option>
+              </select>
+              <input type="text" id="cDeliverables" class="input-field" placeholder="ขอบเขตงาน (เช่น 1 คลิป + ตะกร้า)" />
+              <input type="number" id="cCost" class="input-field" required min="0" placeholder="งบจ่ายจริง (บาท) *" />
+              <input type="number" id="cViews" class="input-field" required min="0" placeholder="ยอดวิว *" />
+              <input type="number" id="cEngagement" class="input-field" min="0" placeholder="ยอด Engagement" />
+              <input type="url" id="cLink" class="input-field" placeholder="ลิงก์งาน (URL)" />
+              <input type="text" id="cFeedback" class="input-field" style="grid-column: 1 / -1;" placeholder="ฟีดแบ็ก / ผลลัพธ์เพิ่มเติม" />
+            </div>
+            <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm">+ บันทึกประวัติแคมเปญ</button>
+            </div>
+          </form>
+
+          <div id="campaignTableContainer" class="campaign-table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="kolDetailModal">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: OUTREACH TEMPLATES ==================== -->
+  <div id="outreachModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h2>💬 ข้อความทักติดต่องาน</h2>
+        <button type="button" class="modal-close" data-close-modal="outreachModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="tab-bar">
+          <button type="button" id="tabOutreachRepeat" class="pill-btn active">⭐ ทักชวนร่วมงานซ้ำ</button>
+          <button type="button" id="tabOutreachFirst" class="pill-btn">👋 ทักติดต่องานครั้งแรก</button>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="outreachTextarea">ข้อความพร้อมส่ง (แก้ไขได้ก่อนคัดลอก)</label>
+          <textarea id="outreachTextarea" class="textarea-field" style="min-height:190px; line-height:1.65;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="outreachModal">ปิด</button>
+        <button type="button" id="btnCopyOutreach" class="btn btn-primary">📋 คัดลอกข้อความ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: RAPIDAPI KEY SETTINGS ==================== -->
+  <div id="apiSettingsModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h2>🔑 ตั้งค่า RapidAPI Key (TikTok Live)</h2>
+        <button type="button" class="modal-close" data-close-modal="apiSettingsModal">&times;</button>
+      </div>
+      <form id="apiSettingsForm">
+        <div class="modal-body">
+          <div class="alert-box alert-indigo">
+            <strong>วิธีรับ API Key ฟรี (ไม่ต้องขอจากตัว KOL):</strong><br />
+            1. สมัครฟรีที่ <strong>rapidapi.com</strong> แล้วเข้าลิงก์ <strong>tiktok-scraper7</strong><br />
+            2. กดแท็บ Pricing เลือกแพ็กเกจ <strong>Basic ($0.00)</strong> แล้วกด Subscribe<br />
+            3. คัดลอกรหัส <code>X-RapidAPI-Key</code> จากแท็บ Endpoints มาวางด้านล่าง
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="apiKeyInput">X-RapidAPI-Key</label>
+            <input type="password" id="apiKeyInput" class="input-field" placeholder="วางรหัส X-RapidAPI-Key ที่นี่..." />
+            <span class="form-hint">ถ้าไม่ใส่ API Key เว็บยังคงใช้งานได้ครบทุกฟีเจอร์ เพียงแต่กรอกยอดผู้ติดตามด้วยตนเองครับ</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnClearApiKey" class="btn btn-soft-rose">ลบ Key</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="apiSettingsModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-emerald">💾 บันทึก API Key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: MANUAL UPDATE FOLLOWERS ==================== -->
+  <div id="manualUpdateModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2>🔄 อัปเดตยอดผู้ติดตาม</h2>
+        <button type="button" class="modal-close" data-close-modal="manualUpdateModal">&times;</button>
+      </div>
+      <form id="manualUpdateForm">
+        <div class="modal-body">
+          <input type="hidden" id="mKolId" />
+          <div id="mReasonBox" class="alert-box alert-amber"></div>
+          <div>
+            <div style="font-size:13px; color:var(--slate-500);">ช่อง: <strong id="mKolName" style="color:var(--slate-900);">-</strong></div>
+            <div style="font-size:13px; color:var(--slate-500);">ยอดเดิม: <strong id="mOldFollowers">0</strong></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="mNewFollowers">กรอกยอดผู้ติดตามล่าสุด</label>
+            <input type="number" id="mNewFollowers" class="input-field" required min="0" />
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between;">
+          <button type="button" id="btnManualOpenApi" class="btn btn-secondary btn-sm">🔑 ตั้งค่า API Key</button>
+          <button type="submit" class="btn btn-emerald">💾 บันทึกยอดใหม่</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 7: BULK UPDATE TIKTOK ==================== -->
+  <div id="bulkUpdateModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h2>🔄 อัปเดตยอด TikTok ทั้งหมด</h2>
+        <button type="button" id="btnCloseBulk" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="bulkStepConfirm" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="alert-box alert-indigo">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span>ช่อง TikTok ที่มีลิงก์พร้อมอัปเดต:</span>
+              <strong id="bulkEligibleCount">0 ช่อง</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>โควต้า RapidAPI ที่จะใช้:</span>
+              <strong id="bulkQuotaCount" style="color:var(--amber-600);">0 ครั้ง</strong>
+            </div>
+            <div style="font-size:12px; color:var(--slate-500); margin-top:8px;">
+              * ระบบจะทยอยดึงข้อมูลทีละช่อง (หน่วง 400ms/ช่อง) และบันทึกข้อมูลทั้งหมดเมื่อเสร็จสิ้น
+            </div>
+          </div>
+
+          <div id="bulkNoKeyWarn" class="alert-box alert-rose hidden">
+            ยังไม่ได้ตั้งค่า RapidAPI Key กรุณาใส่ Key ก่อนเริ่มอัปเดตอัตโนมัติ
+            <div style="margin-top:8px;">
+              <button type="button" id="btnBulkOpenApi" class="btn btn-danger btn-sm">🔑 ไปตั้งค่า API Key</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-secondary" data-close-modal="bulkUpdateModal">ยกเลิก</button>
+            <button type="button" id="btnStartBulk" class="btn btn-primary">▶ เริ่มอัปเดตทั้งหมด</button>
+          </div>
+        </div>
+
+        <div id="bulkStepProgress" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+            <span id="bulkStatusLabel">กำลังอัปเดต...</span>
+            <span id="bulkCounter" style="color:var(--indigo-600);">0 / 0</span>
+          </div>
+          <div class="progress-track">
+            <div id="bulkProgressBar" class="progress-fill"></div>
+          </div>
+          <div id="bulkCurrentName" style="font-size:12.5px; color:var(--slate-500);">เตรียมเริ่มต้น...</div>
+          <div id="bulkLog" class="bulk-log"></div>
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" id="btnStopBulk" class="btn btn-soft-rose">หยุดการอัปเดต</button>
+            <button type="button" id="btnDoneBulk" class="btn btn-emerald hidden">เสร็จสิ้น</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 8: CONFIRM DIALOG ==================== -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">ยืนยันการดำเนินการ</h2>
+        <button type="button" class="modal-close" data-close-modal="confirmModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="font-size:14px; color:var(--slate-700);">คุณแน่ใจหรือไม่?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">ยกเลิก</button>
+        <button type="button" id="btnConfirmOk" class="btn btn-danger">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STORAGE KEYS, CONSTANTS & EMBEDDED GOOGLE APPS SCRIPT
+      // =========================================================================
+      const LS_KEYS = {
+        KOLS: 'kol_finder_kols_v3',
+        CAMPAIGNS: 'kol_finder_campaigns_v3',
+        GSHEET_URL: 'kol_gsheet_url',
+        GSHEET_AUTOSYNC: 'kol_gsheet_autosync',
+        API_KEY: 'kol_finder_rapidapi_key',
+        LAST_SAVED: 'kol_finder_last_saved'
+      };
+
+      const STATUS_MAP = {
+        'เคยร่วมงาน-แนะนำซ้ำ': { bar: 'st-bar-green', badge: 'st-badge-green', dot: '#10b981' },
+        'เคยร่วมงาน-ปานกลาง': { bar: 'st-bar-amber', badge: 'st-badge-amber', dot: '#f59e0b' },
+        'เคยทักแล้ว-รอโอกาส': { bar: 'st-bar-sky', badge: 'st-badge-sky', dot: '#0ea5e9' },
+        'ยังไม่เคยร่วมงาน': { bar: 'st-bar-gray', badge: 'st-badge-gray', dot: '#94a3b8' },
+        'ไม่แนะนำ/Blacklist': { bar: 'st-bar-red', badge: 'st-badge-red', dot: '#f43f5e' }
+      };
+
+      const PLATFORM_CLASS = {
+        'TikTok': 'plat-tiktok',
+        'Instagram': 'plat-instagram',
+        'YouTube': 'plat-youtube',
+        'Facebook': 'plat-facebook',
+        'Lemon8': 'plat-lemon8',
+        'X': 'plat-x'
+      };
+
+      const EXCEL_COLUMNS = [
+        { key: 'id', header: 'รหัส KOL', wch: 12 },
+        { key: 'name', header: 'ชื่อช่อง', wch: 28 },
+        { key: 'type', header: 'ประเภท', wch: 12 },
+        { key: 'category', header: 'หมวดหมู่', wch: 20 },
+        { key: 'platform', header: 'แพลตฟอร์ม', wch: 14 },
+        { key: 'url', header: 'ลิงก์ช่อง (URL)', wch: 36 },
+        { key: 'followers', header: 'ผู้ติดตาม', wch: 14 },
+        { key: 'tier', header: 'ระดับ Tier', wch: 12 },
+        { key: 'engagementRate', header: 'ER (%)', wch: 10 },
+        { key: 'contactName', header: 'ชื่อผู้ติดต่อ/สังกัด', wch: 22 },
+        { key: 'contactChannel', header: 'ช่องทางติดต่อ', wch: 14 },
+        { key: 'contactInfo', header: 'ข้อมูลติดต่อ', wch: 24 },
+        { key: 'rate', header: 'เรทราคาเริ่มต้น (บาท)', wch: 18 },
+        { key: 'deliverables', header: 'รูปแบบงานที่ถนัด', wch: 30 },
+        { key: 'status', header: 'สถานะการร่วมงาน', wch: 22 },
+        { key: 'rating', header: 'คะแนน (1-5)', wch: 12 },
+        { key: 'lastWorked', header: 'วันที่ร่วมงานล่าสุด', wch: 16 },
+        { key: 'notes', header: 'หมายเหตุ', wch: 36 }
+      ];
+
+      // โค้ด Google Apps Script ที่ตรง Schema 100% สำหรับให้ผู้ใช้กดคัดลอกไปวางใน Google Sheets
+      const GOOGLE_APPS_SCRIPT_CODE = `// KOL Finder & CRM Pro - Google Sheets Sync Backend
+const KOL_SHEET_NAME = 'KOL_Database';
+const CAMP_SHEET_NAME = 'Campaign_History';
+
+const KOL_HEADERS = [
+  'id', 'name', 'type', 'category', 'platform', 'url', 'followers',
+  'engagementRate', 'contactName', 'contactChannel', 'contactInfo',
+  'rate', 'deliverables', 'status', 'rating', 'lastWorked', 'notes', 'followersUpdatedAt'
+];
+
+const CAMP_HEADERS = [
+  'id', 'kolId', 'name', 'date', 'platform', 'deliverables',
+  'cost', 'views', 'engagement', 'link', 'feedback'
+];
+
+function getOrCreateSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length)
+      .setFontWeight('bold')
+      .setBackground('#1e293b')
+      .setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function sheetToObjects(sheet, headers) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+  const data = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  return data
+    .filter(row => row.some(cell => cell !== '' && cell !== null))
+    .map(row => {
+      const obj = {};
+      headers.forEach((h, i) => {
+        obj[h] = row[i];
+      });
+      return obj;
+    });
+}
+
+function writeObjectsToSheet(sheet, headers, items) {
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length)
+    .setFontWeight('bold')
+    .setBackground('#1e293b')
+    .setFontColor('#ffffff');
+  sheet.setFrozenRows(1);
+
+  if (items && items.length > 0) {
+    const rows = items.map(item => headers.map(h => item[h] !== undefined && item[h] !== null ? item[h] : ''));
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+}
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const kolSheet = getOrCreateSheet(ss, KOL_SHEET_NAME, KOL_HEADERS);
+    const campSheet = getOrCreateSheet(ss, CAMP_SHEET_NAME, CAMP_HEADERS);
+
+    const kols = sheetToObjects(kolSheet, KOL_HEADERS);
+    const campaigns = sheetToObjects(campSheet, CAMP_HEADERS);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'success', kols: kols, campaigns: campaigns }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const payload = JSON.parse(e.postData.contents || '{}');
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const kolSheet = getOrCreateSheet(ss, KOL_SHEET_NAME, KOL_HEADERS);
+    const campSheet = getOrCreateSheet(ss, CAMP_SHEET_NAME, CAMP_HEADERS);
+
+    if (payload.action === 'syncAll') {
+      writeObjectsToSheet(kolSheet, KOL_HEADERS, payload.kols || []);
+      writeObjectsToSheet(campSheet, CAMP_HEADERS, payload.campaigns || []);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'success',
+        kolCount: (payload.kols || []).length,
+        campaignCount: (payload.campaigns || []).length
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+      const SAMPLE_KOLS = [
+        {
+          id: 'KOL-001', name: 'มิ้นท์สายสกินแคร์ (MintGlow)', type: 'KOL', category: 'Beauty & Skincare',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@mintglow_th', followers: 185000, engagementRate: 5.8,
+          contactName: 'คุณจอย (ผู้จัดการ)', contactChannel: 'Line', contactInfo: '@mintglow_work',
+          rate: 15000, deliverables: 'คลิปรีวิวสั้น 60 วิ, ปักตะกร้า TikTok Shop',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-10-12',
+          notes: 'ตอบไวมาก ส่งดราฟต์ก่อนกำหนด ยอดขายตะกร้าดีเกินเป้า', followersUpdatedAt: '2026-11-20T10:00:00.000Z', _sample: true
+        },
+        {
+          id: 'KOL-002', name: 'พาไปกินกับบอส (BossEats)', type: 'Influencer', category: 'Food & Cafe',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@bosseats', followers: 420000, engagementRate: 4.2,
+          contactName: 'ติดต่อตรง (คุณบอส)', contactChannel: 'Line', contactInfo: 'bosseats.booking',
+          rate: 25000, deliverables: 'พาชิมหน้าร้าน, รีวิวอาหารแบบ ASMR',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-09-28',
+          notes: 'ถ่ายภาพอาหารสวยมาก คิวแน่นต้องจองล่วงหน้า 2 สัปดาห์', followersUpdatedAt: '2026-11-18T10:00:00.000Z', _sample: true
+        },
+        {
+          id: 'KOL-003', name: 'ฝ้ายรีวิวของใช้ (FaiDaily)', type: 'KOC', category: 'Home & Living',
+          platform: 'Lemon8', url: 'https://www.lemon8-app.com/@faidaily', followers: 8400, engagementRate: 7.5,
+          contactName: 'ติดต่อตรง', contactChannel: 'Line', contactInfo: 'fai_review88',
+          rate: 2500, deliverables: 'โพสต์รูปภาพ + แคปชั่นละเอียด, ป้ายยาของแต่งบ้าน',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-10-20',
+          notes: 'สาย KOC คุณภาพ รูปคลีนมาก เรทราคาดี เหมาะทำ Seeding', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-004', name: 'ต้นไม้สายเทค (TechWithTon)', type: 'KOL', category: 'Tech & Gadget',
+          platform: 'YouTube', url: 'https://www.youtube.com/@techwithton', followers: 620000, engagementRate: 3.6,
+          contactName: 'คุณแอน (Agency)', contactChannel: 'Email', contactInfo: 'booking@techwithton.co.th',
+          rate: 45000, deliverables: 'รีวิวเจาะลึก 10-15 นาที, YouTube Shorts',
+          status: 'เคยร่วมงาน-ปานกลาง', rating: 4, lastWorked: '2026-08-15',
+          notes: 'ข้อมูลแน่นน่าเชื่อถือ แต่ตรวจดราฟต์ผ่าน Agency ค่อนข้างช้า', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-005', name: 'ไลฟ์สไตล์นายเอก (AkeVibes)', type: 'Influencer', category: 'Lifestyle',
+          platform: 'Instagram', url: 'https://www.instagram.com/akevibes', followers: 52000, engagementRate: 2.1,
+          contactName: 'ติดต่อตรง', contactChannel: 'Line', contactInfo: 'ake_vibes99',
+          rate: 9500, deliverables: 'ภาพนิ่งคาเฟ่, รีวิวน้ำหอม',
+          status: 'ไม่แนะนำ/Blacklist', rating: 1, lastWorked: '2026-06-10',
+          notes: 'ส่งงานเลท 5 วัน และลบโพสต์ก่อนครบกำหนดสัญญา', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-006', name: 'แป้งแต่งตัว (PangOOTD)', type: 'KOC', category: 'Fashion',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@pangootd', followers: 34000, engagementRate: 6.4,
+          contactName: 'ติดต่อตรง', contactChannel: 'Line', contactInfo: '@pang_ootd',
+          rate: 4500, deliverables: 'Try-on เสื้อผ้า, ปักตะกร้าแฟชั่น',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-10-05',
+          notes: 'พูดจาเป็นธรรมชาติ ยอดคอมเมนต์ถามพิกัดเยอะมาก', followersUpdatedAt: '2026-11-15T10:00:00.000Z', _sample: true
+        },
+        {
+          id: 'KOL-007', name: 'โค้ชปาล์มฟิตเนส (PalmFit)', type: 'KOL', category: 'Health & Fitness',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@palmfit_th', followers: 260000, engagementRate: 4.9,
+          contactName: 'คุณเบลล์ (ผจก.)', contactChannel: 'Line', contactInfo: 'belle.palmfit',
+          rate: 18000, deliverables: 'คลิปสอนออกกำลังกาย, รีวิวโปรตีน/อาหารเสริม',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-09-14',
+          notes: 'อธิบายส่วนผสมเข้าใจง่าย กลุ่มผู้ติดตามสายรักสุขภาพตรงกลุ่ม', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-008', name: 'แม่เนยเลี้ยงลูก (MomNoey)', type: 'Influencer', category: 'Mom & Kids',
+          platform: 'Facebook', url: 'https://www.facebook.com/momnoeydiary', followers: 145000, engagementRate: 3.9,
+          contactName: 'ติดต่อตรง', contactChannel: 'Email', contactInfo: 'momnoey.work@gmail.com',
+          rate: 12000, deliverables: 'อัลบั้มรูปรีวิว, ไลฟ์สดแนะนำของใช้เด็ก',
+          status: 'เคยร่วมงาน-ปานกลาง', rating: 4, lastWorked: '2026-07-22',
+          notes: 'กลุ่มคุณแม่มีกำลังซื้อสูง แชร์โพสต์เยอะ', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-009', name: 'เที่ยวคนเดียวก็เฟี้ยวได้ (SoloTrip)', type: 'Influencer', category: 'Travel',
+          platform: 'YouTube', url: 'https://www.youtube.com/@solotripth', followers: 310000, engagementRate: 4.5,
+          contactName: 'คุณนัท', contactChannel: 'Email', contactInfo: 'nut@solotrip.th',
+          rate: 32000, deliverables: 'Vlog ท่องเที่ยว, รีวิวโรงแรม/กระเป๋าเดินทาง',
+          status: 'เคยทักแล้ว-รอโอกาส', rating: 4, lastWorked: '',
+          notes: 'เคยขอเรทการ์ดไว้แล้ว ทีมงานตอบสุภาพ รอแคมเปญปลายปี', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-010', name: 'การเงินฉบับมนุษย์เงินเดือน', type: 'KOL', category: 'Finance & Business',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@salaryfinance', followers: 540000, engagementRate: 5.1,
+          contactName: 'คุณก้อง (Agency)', contactChannel: 'Line', contactInfo: '@finmedia_th',
+          rate: 35000, deliverables: 'คลิปเล่าเรื่องการเงิน 90 วิ, รีวิวแอป/บัตรเครดิต',
+          status: 'ยังไม่เคยร่วมงาน', rating: 4, lastWorked: '',
+          notes: 'คอนเทนต์ไวรัลบ่อย น่าเชื่อถือสูง', followersUpdatedAt: '', _sample: true
+        },
+        {
+          id: 'KOL-011', name: 'นิ้งรีวิวบิวตี้ (NingBeauty)', type: 'KOC', category: 'Beauty & Skincare',
+          platform: 'TikTok', url: 'https://www.tiktok.com/@ningbeauty99', followers: 6800, engagementRate: 8.2,
+          contactName: 'ติดต่อตรง', contactChannel: 'Line', contactInfo: 'ning_koc',
+          rate: 1800, deliverables: 'รีวิวลิปสติก/กันแดด, Before-After ชัดเจน',
+          status: 'เคยร่วมงาน-แนะนำซ้ำ', rating: 5, lastWorked: '2026-11-02',
+          notes: 'งบประหยัดมาก แต่ตัดต่อเนียนเกินราคา แนะนำจ้างเหมาแพ็ก', followersUpdatedAt: '2026-11-22T10:00:00.000Z', _sample: true
+        },
+        {
+          id: 'KOL-012', name: 'เจเจสายคาเฟ่ (JJHopping)', type: 'KOC', category: 'Food & Cafe',
+          platform: 'Instagram', url: 'https://www.instagram.com/jjhopping', followers: 19500, engagementRate: 5.3,
+          contactName: 'ติดต่อตรง', contactChannel: 'DM', contactInfo: 'IG: @jjhopping',
+          rate: 5500, deliverables: 'IG Reels คุมโทน, สตอรี่เช็กอินร้าน',
+          status: 'เคยทักแล้ว-รอโอกาส', rating: 4, lastWorked: '',
+          notes: 'มู้ดโทนภาพสวยมาก เหมาะกับแบรนด์เครื่องดื่มและเบเกอรี่', followersUpdatedAt: '', _sample: true
+        }
+      ];
+
+      const SAMPLE_CAMPAIGNS = [
+        { id: 'CMP-001', kolId: 'KOL-001', name: 'เปิดตัวเซรั่มวิตามินซี', date: '2026-10-12', platform: 'TikTok', deliverables: '1 คลิป + ตะกร้า', cost: 15000, views: 210000, engagement: 12400, link: '', feedback: 'ยอดขายทะลุเป้า', _sample: true },
+        { id: 'CMP-002', kolId: 'KOL-002', name: 'รีวิวเมนูใหม่สาขาสยาม', date: '2026-09-28', platform: 'TikTok', deliverables: '1 คลิป TikTok', cost: 25000, views: 380000, engagement: 19500, link: '', feedback: 'ลูกค้าตามมาหน้าร้านเยอะมาก', _sample: true },
+        { id: 'CMP-003', kolId: 'KOL-003', name: 'Seeding เครื่องฟอกอากาศ', date: '2026-10-20', platform: 'Lemon8', deliverables: '1 โพสต์ Lemon8', cost: 2500, views: 34000, engagement: 2100, link: '', feedback: 'คุ้มค่ามาก', _sample: true },
+        { id: 'CMP-004', kolId: 'KOL-004', name: 'รีวิวหูฟัง ANC รุ่นโปร', date: '2026-08-15', platform: 'YouTube', deliverables: 'Dedicated Video', cost: 45000, views: 195000, engagement: 8300, link: '', feedback: 'คอมเมนต์ถามสเปกเยอะ', _sample: true },
+        { id: 'CMP-005', kolId: 'KOL-006', name: 'คอลเลกชัน Autumn', date: '2026-10-05', platform: 'TikTok', deliverables: '1 คลิป Try-on', cost: 4500, views: 92000, engagement: 5800, link: '', feedback: 'CPV ดีมาก', _sample: true },
+        { id: 'CMP-006', kolId: 'KOL-007', name: 'เปิดตัวเวย์โปรตีนสูตรใหม่', date: '2026-09-14', platform: 'TikTok', deliverables: '1 คลิป + Story', cost: 18000, views: 275000, engagement: 14100, link: '', feedback: 'Conversion สูง', _sample: true },
+        { id: 'CMP-007', kolId: 'KOL-011', name: 'Seeding กันแดดสูตรน้ำ', date: '2026-11-02', platform: 'TikTok', deliverables: '1 คลิป TikTok', cost: 1800, views: 48000, engagement: 3900, link: '', feedback: 'คุ้มมาก', _sample: true }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      let allKols = [];
+      let allCampaigns = [];
+      let gsheetUrl = '';
+      let autoSyncEnabled = true;
+      let rapidApiKey = '';
+      let viewMode = 'card';
+      let activeQuickFilter = '';
+      let currentDetailKolId = null;
+      let currentOutreachKol = null;
+      let currentOutreachTab = 'repeat';
+      let confirmCallback = null;
+      let bulkRunning = false;
+      let bulkCancelled = false;
+
+      // =========================================================================
+      // 3. LOCAL STORAGE & GOOGLE SHEETS SYNC ENGINE
+      // =========================================================================
+      function normalizeKol(raw) {
+        return {
+          id: String(raw.id || generateNextKolId()),
+          name: String(raw.name || '').trim(),
+          type: String(raw.type || 'KOL'),
+          category: String(raw.category || 'Lifestyle'),
+          platform: String(raw.platform || 'TikTok'),
+          url: String(raw.url || '').trim(),
+          followers: Number(raw.followers) || 0,
+          engagementRate: Number(raw.engagementRate) || 0,
+          contactName: String(raw.contactName || ''),
+          contactChannel: String(raw.contactChannel || 'Line'),
+          contactInfo: String(raw.contactInfo || ''),
+          rate: Number(raw.rate) || 0,
+          deliverables: String(raw.deliverables || ''),
+          status: String(raw.status || 'ยังไม่เคยร่วมงาน'),
+          rating: Math.max(1, Math.min(5, Number(raw.rating) || 3)),
+          lastWorked: String(raw.lastWorked || ''),
+          notes: String(raw.notes || ''),
+          followersUpdatedAt: String(raw.followersUpdatedAt || ''),
+          _sample: Boolean(raw._sample)
+        };
+      }
+
+      function normalizeCampaign(raw) {
+        return {
+          id: String(raw.id || ('CMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5))),
+          kolId: String(raw.kolId || ''),
+          name: String(raw.name || ''),
+          date: String(raw.date || ''),
+          platform: String(raw.platform || 'TikTok'),
+          deliverables: String(raw.deliverables || ''),
+          cost: Number(raw.cost) || 0,
+          views: Number(raw.views) || 0,
+          engagement: Number(raw.engagement) || 0,
+          link: String(raw.link || ''),
+          feedback: String(raw.feedback || ''),
+          _sample: Boolean(raw._sample)
+        };
+      }
+
+      function loadInitialState() {
+        try {
+          allKols = JSON.parse(localStorage.getItem(LS_KEYS.KOLS) || '[]').map(normalizeKol);
+          allCampaigns = JSON.parse(localStorage.getItem(LS_KEYS.CAMPAIGNS) || '[]').map(normalizeCampaign);
+          gsheetUrl = (localStorage.getItem(LS_KEYS.GSHEET_URL) || '').trim();
+          const savedAuto = localStorage.getItem(LS_KEYS.GSHEET_AUTOSYNC);
+          autoSyncEnabled = savedAuto === null ? true : savedAuto === 'true';
+          rapidApiKey = (localStorage.getItem(LS_KEYS.API_KEY) || '').trim();
+
+          const lastSaved = localStorage.getItem(LS_KEYS.LAST_SAVED);
+          if (lastSaved) {
+            document.getElementById('lastSavedLabel').textContent = `บันทึกล่าสุด ${lastSaved}`;
+          }
+        } catch (err) {
+          console.error('Error loading localStorage:', err);
+          allKols = [];
+          allCampaigns = [];
+        }
+
+        document.getElementById('appsScriptPreview').textContent = GOOGLE_APPS_SCRIPT_CODE;
+        updateConnectionUI();
+        updateApiButtonUI();
+        renderApp();
+      }
+
+      function saveToLocalStorage() {
+        try {
+          localStorage.setItem(LS_KEYS.KOLS, JSON.stringify(allKols));
+          localStorage.setItem(LS_KEYS.CAMPAIGNS, JSON.stringify(allCampaigns));
+          const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          localStorage.setItem(LS_KEYS.LAST_SAVED, timeStr);
+          document.getElementById('lastSavedLabel').textContent = `บันทึกล่าสุด ${timeStr}`;
+        } catch (err) {
+          console.error('localStorage save error:', err);
+          showToast('ไม่สามารถบันทึกลงเครื่องได้ (พื้นที่จัดเก็บอาจเต็ม)', 'error');
+        }
+      }
+
+      function stripInternalFields(kols, campaigns) {
+        const cleanKols = kols.map((k) => ({
+          id: k.id,
+          name: k.name,
+          type: k.type,
+          category: k.category,
+          platform: k.platform,
+          url: k.url,
+          followers: Number(k.followers) || 0,
+          engagementRate: Number(k.engagementRate) || 0,
+          contactName: k.contactName,
+          contactChannel: k.contactChannel,
+          contactInfo: k.contactInfo,
+          rate: Number(k.rate) || 0,
+          deliverables: k.deliverables,
+          status: k.status,
+          rating: Number(k.rating) || 3,
+          lastWorked: k.lastWorked,
+          notes: k.notes,
+          followersUpdatedAt: k.followersUpdatedAt
+        }));
+        const cleanCamps = campaigns.map((c) => ({
+          id: c.id,
+          kolId: c.kolId,
+          name: c.name,
+          date: c.date,
+          platform: c.platform,
+          deliverables: c.deliverables,
+          cost: Number(c.cost) || 0,
+          views: Number(c.views) || 0,
+          engagement: Number(c.engagement) || 0,
+          link: c.link,
+          feedback: c.feedback
+        }));
+        return { kols: cleanKols, campaigns: cleanCamps };
+      }
+
+      function setSyncingState(isSyncing, customText) {
+        const badge = document.getElementById('syncStatusBadge');
+        const textEl = document.getElementById('syncBadgeText');
+        badge.classList.toggle('syncing', Boolean(isSyncing));
+        if (isSyncing) {
+          textEl.textContent = customText || 'กำลังซิงก์ Google Sheets...';
+        } else {
+          updateConnectionUI();
+        }
+      }
+
+      function updateConnectionUI() {
+        const badge = document.getElementById('syncStatusBadge');
+        const textEl = document.getElementById('syncBadgeText');
+        const pullBtn = document.getElementById('btnPullFromSheet');
+        const disconnectBtn = document.getElementById('btnDisconnectSheet');
+
+        if (gsheetUrl) {
+          badge.classList.remove('local');
+          badge.classList.add('connected');
+          textEl.textContent = 'เชื่อมต่อ Google Sheets แล้ว';
+          pullBtn.classList.remove('hidden');
+          disconnectBtn.classList.remove('hidden');
+        } else {
+          badge.classList.remove('connected');
+          badge.classList.add('local');
+          textEl.textContent = 'โหมดบันทึกในเครื่อง';
+          pullBtn.classList.add('hidden');
+          disconnectBtn.classList.add('hidden');
+        }
+      }
+
+      function updateApiButtonUI() {
+        document.getElementById('apiBtnLabel').textContent = rapidApiKey ? '🔑 API พร้อมใช้' : '🔑 API Key';
+      }
+
+      async function pushToGoogleSheets(silentToast = false) {
+        if (!gsheetUrl) return false;
+        setSyncingState(true, 'กำลังบันทึกขึ้น Google Sheets...');
+        if (!silentToast) showToast('กำลังบันทึกขึ้น Google Sheets...', 'info');
+
+        try {
+          const payload = {
+            action: 'syncAll',
+            ...stripInternalFields(allKols, allCampaigns)
+          };
+
+          const res = await fetch(gsheetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            redirect: 'follow',
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) throw new Error('HTTP_' + res.status);
+          const data = await res.json();
+          if (data.status !== 'success') throw new Error(data.message || 'SYNC_FAILED');
+
+          setSyncingState(false);
+          saveToLocalStorage();
+          showToast('บันทึกขึ้น Google Sheets สำเร็จ!', 'success');
+          return true;
+        } catch (err) {
+          console.error('Google Sheets POST error:', err);
+          setSyncingState(false);
+          showToast('บันทึกขึ้น Google Sheets ไม่สำเร็จ (ข้อมูลยังถูกเก็บไว้ในเครื่องแล้ว)', 'error');
+          return false;
+        }
+      }
+
+      async function pullFromGoogleSheets(urlOverride = null, showEmptyOffer = false) {
+        const targetUrl = (urlOverride || gsheetUrl || '').trim();
+        if (!targetUrl) {
+          showToast('กรุณากรอก Google Apps Script Web App URL ก่อนครับ', 'warning');
+          return false;
+        }
+
+        setSyncingState(true, 'กำลังดึงข้อมูลจาก Sheet...');
+        showToast('กำลังดึงข้อมูลจาก Google Sheets...', 'info');
+
+        try {
+          const res = await fetch(targetUrl, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (!res.ok) throw new Error('HTTP_' + res.status);
+          const data = await res.json();
+
+          if (data.status !== 'success' || !Array.isArray(data.kols)) {
+            throw new Error(data.message || 'รูปแบบข้อมูลจาก Sheet ไม่ถูกต้อง');
+          }
+
+          // Save validated URL
+          gsheetUrl = targetUrl;
+          localStorage.setItem(LS_KEYS.GSHEET_URL, gsheetUrl);
+          updateConnectionUI();
+          setSyncingState(false);
+
+          const fetchedKols = data.kols.map(normalizeKol);
+          const fetchedCamps = (Array.isArray(data.campaigns) ? data.campaigns : []).map(normalizeCampaign);
+
+          const emptyPrompt = document.getElementById('gsheetEmptyPrompt');
+          if (fetchedKols.length === 0 && fetchedCamps.length === 0 && showEmptyOffer && allKols.length > 0) {
+            emptyPrompt.classList.remove('hidden');
+            showToast('เชื่อมต่อ Google Sheets สำเร็จ! (Sheet ยังว่างอยู่)', 'success');
+            return true;
+          }
+
+          emptyPrompt.classList.add('hidden');
+          allKols = fetchedKols;
+          allCampaigns = fetchedCamps;
+          saveToLocalStorage();
+          renderApp();
+          showToast(`ดึงข้อมูลจาก Google Sheets สำเร็จ (${allKols.length} KOL, ${allCampaigns.length} แคมเปญ)`, 'success');
+          return true;
+        } catch (err) {
+          console.error('Google Sheets GET error:', err);
+          setSyncingState(false);
+          showToast('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบลิงก์ /exec และสิทธิ์ Anyone ใน Apps Script', 'error');
+          return false;
+        }
+      }
+
+      // Unified persist function called on every mutation
+      async function persistAll(forceCloudSync = false) {
+        saveToLocalStorage();
+        renderApp();
+        if (gsheetUrl && (autoSyncEnabled || forceCloudSync)) {
+          await pushToGoogleSheets(false);
+        }
+      }
+
+      // =========================================================================
+      // 4. UTILITIES
+      // =========================================================================
+      function generateNextKolId() {
+        let maxNum = 0;
+        allKols.forEach((k) => {
+          const m = String(k.id || '').match(/(\d+)$/);
+          if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+        });
+        return 'KOL-' + String(maxNum + 1).padStart(3, '0');
+      }
+
+      function calculateTier(followers) {
+        const n = Number(followers) || 0;
+        if (n >= 1000000) return 'Mega';
+        if (n >= 500000) return 'Macro';
+        if (n >= 100000) return 'Mid-Tier';
+        if (n >= 10000) return 'Micro';
+        return 'Nano';
+      }
+
+      function formatNumber(n) {
+        return (Number(n) || 0).toLocaleString('th-TH');
+      }
+
+      function formatCompact(n) {
+        const num = Number(n) || 0;
+        if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+        if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return String(num);
+      }
+
+      function formatCurrency(n) {
+        return '฿' + formatNumber(Math.round(Number(n) || 0));
+      }
+
+      function formatDateDMY(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${d.getFullYear()}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function renderStars(rating) {
+        const r = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+        return '★'.repeat(r) + `<span class="stars-muted">${'★'.repeat(5 - r)}</span>`;
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : type === 'warning' ? '⚠️' : 'ℹ️';
+        toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateX(24px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 3500);
+      }
+
+      function copyToClipboard(text, msg) {
+        if (!text || text === '-') {
+          showToast('ไม่มีข้อมูลสำหรับคัดลอก', 'warning');
+          return;
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(msg || 'คัดลอกเรียบร้อยแล้ว', 'success');
+        } catch {
+          showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกด้วยตนเอง', 'error');
+        } finally {
+          ta.remove();
+        }
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      // =========================================================================
+      // 5. INSTANT URL CHECKER & TIKTOK LIVE API
+      // =========================================================================
+      function parseProfileUrl(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return null;
+        const lower = url.toLowerCase();
+
+        let platform = 'TikTok';
+        let username = '';
+
+        if (lower.includes('tiktok.com')) {
+          platform = 'TikTok';
+          const m = url.match(/tiktok\.com\/@([a-zA-Z0-9._]+)/i);
+          if (m) username = m[1];
+        } else if (lower.includes('instagram.com')) {
+          platform = 'Instagram';
+          const m = url.match(/instagram\.com\/([a-zA-Z0-9._]+)/i);
+          if (m && !['p', 'reel', 'reels', 'stories', 'explore'].includes(m[1].toLowerCase())) username = m[1];
+        } else if (lower.includes('youtube.com') || lower.includes('youtu.be')) {
+          platform = 'YouTube';
+          const m = url.match(/youtube\.com\/@([a-zA-Z0-9._-]+)/i) || url.match(/youtube\.com\/(?:c|channel|user)\/([a-zA-Z0-9._-]+)/i);
+          if (m) username = m[1];
+        } else if (lower.includes('facebook.com') || lower.includes('fb.com')) {
+          platform = 'Facebook';
+          const m = url.match(/(?:facebook|fb)\.com\/([a-zA-Z0-9._-]+)/i);
+          if (m && !['watch', 'reel', 'groups', 'profile.php'].includes(m[1].toLowerCase())) username = m[1];
+        } else if (lower.includes('lemon8-app.com')) {
+          platform = 'Lemon8';
+          const m = url.match(/lemon8-app\.com\/@?([a-zA-Z0-9._-]+)/i);
+          if (m) username = m[1];
+        } else if (lower.includes('x.com') || lower.includes('twitter.com')) {
+          platform = 'X';
+          const m = url.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)/i);
+          if (m && !['home', 'explore', 'search', 'i'].includes(m[1].toLowerCase())) username = m[1];
+        }
+
+        return { url, platform, username };
+      }
+
+      function normalizeUrlForMatch(u) {
+        return String(u || '')
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .replace(/^www\./, '')
+          .split('?')[0]
+          .replace(/\/+$/, '');
+      }
+
+      async function fetchTikTokLiveFollowers(username) {
+        if (!rapidApiKey) throw new Error('NO_API_KEY');
+        const endpoint = `https://tiktok-scraper7.p.rapidapi.com/user/info?unique_id=${encodeURIComponent(username)}`;
+        const res = await fetch(endpoint, {
+          headers: {
+            'X-RapidAPI-Key': rapidApiKey,
+            'X-RapidAPI-Host': 'tiktok-scraper7.p.rapidapi.com'
+          }
+        });
+        if (!res.ok) throw new Error('HTTP_' + res.status);
+        const json = await res.json();
+        const followerCount = json?.data?.stats?.followerCount;
+        if (typeof followerCount !== 'number') throw new Error('INVALID_RESPONSE');
+        return {
+          followerCount,
+          nickname: json?.data?.user?.nickname || ''
+        };
+      }
+
+      let quickCheckState = { parsed: null, matched: null, liveData: null };
+
+      function runQuickUrlCheck() {
+        const rawUrl = document.getElementById('quickUrlInput').value.trim();
+        const container = document.getElementById('urlResultContainer');
+        const clearBtn = document.getElementById('btnClearUrl');
+
+        if (!rawUrl) {
+          showToast('กรุณาวางลิงก์ URL ก่อนกดเช็กครับ', 'warning');
+          return;
+        }
+
+        clearBtn.classList.remove('hidden');
+        const parsed = parseProfileUrl(rawUrl);
+        const normInput = normalizeUrlForMatch(rawUrl);
+
+        const matched = allKols.find((k) => {
+          const normSaved = normalizeUrlForMatch(k.url);
+          if (normSaved && normSaved === normInput) return true;
+          if (parsed.username && normSaved.includes(parsed.username.toLowerCase())) return true;
+          return false;
+        }) || null;
+
+        quickCheckState = { parsed, matched, liveData: null };
+        renderQuickCheckResult();
+      }
+
+      function renderQuickCheckResult() {
+        const { parsed, matched, liveData } = quickCheckState;
+        const container = document.getElementById('urlResultContainer');
+        if (!parsed) {
+          container.classList.add('hidden');
+          return;
+        }
+
+        container.classList.remove('hidden');
+        const platClass = PLATFORM_CLASS[parsed.platform] || 'plat-other';
+        const canFetchTikTok = parsed.platform === 'TikTok' && parsed.username && rapidApiKey;
+
+        if (matched) {
+          const st = STATUS_MAP[matched.status] || STATUS_MAP['ยังไม่เคยร่วมงาน'];
+          const currentFollowers = liveData ? liveData.followerCount : matched.followers;
+          const diff = liveData ? liveData.followerCount - (Number(matched.followers) || 0) : 0;
+          const diffBadge = liveData
+            ? `<span style="color:${diff >= 0 ? 'var(--emerald-600)' : 'var(--rose-600)'}; font-weight:700;">(${diff >= 0 ? '+' : ''}${formatNumber(diff)})</span>`
+            : '';
+
+          container.innerHTML = `
+            <div class="url-result-card found">
+              <div class="url-result-top">
+                <div>
+                  <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                    <span class="status-badge st-badge-green">✅ พบในระบบแล้ว: ${escapeHtml(matched.status)}</span>
+                    <span class="tag ${platClass}">${escapeHtml(matched.platform)}</span>
+                    <span class="stars">${renderStars(matched.rating)}</span>
+                  </div>
+                  <h3 style="margin-top:8px; font-size:17px;">${escapeHtml(matched.name)} <span style="font-size:13px; color:var(--slate-400); font-weight:500;">(${escapeHtml(matched.id)})</span></h3>
+                  ${matched.notes ? `<p style="font-size:13px; color:var(--slate-600); margin-top:4px;"><strong>หมายเหตุ:</strong> ${escapeHtml(matched.notes)}</p>` : ''}
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:7px;">
+                  ${canFetchTikTok ? `<button type="button" id="btnQuickFetchTikTok" class="btn btn-soft-amber btn-sm">⚡ ดึงยอด Follow สด</button>` : ''}
+                  <button type="button" id="btnQuickSaveExisting" class="btn btn-emerald btn-sm">💾 บันทึกลงระบบ (Save)</button>
+                  <button type="button" id="btnQuickViewDetail" class="btn btn-soft-indigo btn-sm">📊 ดูรายละเอียด</button>
+                </div>
+              </div>
+
+              <div class="url-result-grid">
+                <div>
+                  <div class="metric-label">ผู้ติดตาม (Followers)</div>
+                  <div style="font-weight:700; font-size:15px;">${formatNumber(currentFollowers)} ${diffBadge}</div>
+                  <div class="metric-sub">${calculateTier(currentFollowers)}</div>
+                </div>
+                <div>
+                  <div class="metric-label">เรทราคาเริ่มต้น</div>
+                  <div style="font-weight:700; font-size:15px;">${formatCurrency(matched.rate)}</div>
+                </div>
+                <div>
+                  <div class="metric-label">ข้อมูลติดต่อ</div>
+                  <div style="font-weight:600; font-size:13.5px;">${escapeHtml(matched.contactChannel)}: ${escapeHtml(matched.contactInfo || '-')}</div>
+                </div>
+                <div>
+                  <div class="metric-label">ร่วมงานล่าสุด</div>
+                  <div style="font-weight:600; font-size:13.5px;">${escapeHtml(matched.lastWorked || 'ยังไม่ระบุ')}</div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const fetchBtn = document.getElementById('btnQuickFetchTikTok');
+          if (fetchBtn) {
+            fetchBtn.addEventListener('click', () => triggerQuickTikTokFetch(fetchBtn));
+          }
+
+          document.getElementById('btnQuickSaveExisting').addEventListener('click', async () => {
+            const idx = allKols.findIndex((k) => k.id === matched.id);
+            if (idx >= 0) {
+              allKols[idx] = {
+                ...allKols[idx],
+                followers: currentFollowers,
+                followersUpdatedAt: liveData ? new Date().toISOString() : allKols[idx].followersUpdatedAt
+              };
+              quickCheckState.matched = allKols[idx];
+              await persistAll(false);
+              showToast(`บันทึกข้อมูลล่าสุดของ ${matched.name} เรียบร้อยแล้ว`, 'success');
+            }
+          });
+
+          document.getElementById('btnQuickViewDetail').addEventListener('click', () => openDetailModal(matched.id));
+        } else {
+          const defaultName = liveData?.nickname || (parsed.username ? `@${parsed.username}` : 'KOL ใหม่');
+          const defaultFollowers = liveData ? liveData.followerCount : 0;
+
+          container.innerHTML = `
+            <div class="url-result-card not-found">
+              <div class="url-result-top">
+                <div>
+                  <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                    <span class="status-badge st-badge-sky">🆕 รายชื่อใหม่ ยังไม่เคยบันทึก</span>
+                    <span class="tag ${platClass}">${escapeHtml(parsed.platform)}</span>
+                    ${parsed.username ? `<span class="tag tag-code">@${escapeHtml(parsed.username)}</span>` : ''}
+                  </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:7px;">
+                  ${canFetchTikTok ? `<button type="button" id="btnQuickFetchTikTok" class="btn btn-soft-amber btn-sm">⚡ ดึงยอด Follow สด</button>` : ''}
+                  <button type="button" id="btnQuickSaveNew" class="btn btn-emerald btn-sm">💾 บันทึกลงระบบ (Save)</button>
+                  <button type="button" id="btnQuickFullForm" class="btn btn-soft-indigo btn-sm">+ กรอกแบบละเอียด</button>
+                </div>
+              </div>
+
+              <div class="url-quick-form">
+                <div class="form-group">
+                  <label class="form-label">ชื่อช่อง</label>
+                  <input type="text" id="qNewName" class="input-field" value="${escapeHtml(defaultName)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">ผู้ติดตาม (Followers)</label>
+                  <input type="number" id="qNewFollowers" class="input-field" min="0" value="${defaultFollowers}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">หมวดหมู่</label>
+                  <input type="text" id="qNewCategory" list="categorySuggestions" class="input-field" placeholder="เช่น Beauty & Skincare" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">เรทราคา (บาท)</label>
+                  <input type="number" id="qNewRate" class="input-field" min="0" value="0" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">ข้อมูลติดต่อ (Line/Email)</label>
+                  <input type="text" id="qNewContact" class="input-field" placeholder="Line ID หรือ Email" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">สถานะ</label>
+                  <select id="qNewStatus" class="select-field">
+                    <option value="ยังไม่เคยร่วมงาน">ยังไม่เคยร่วมงาน</option>
+                    <option value="เคยทักแล้ว-รอโอกาส">เคยทักแล้ว-รอโอกาส</option>
+                    <option value="เคยร่วมงาน-แนะนำซ้ำ">เคยร่วมงาน-แนะนำซ้ำ</option>
+                    <option value="เคยร่วมงาน-ปานกลาง">เคยร่วมงาน-ปานกลาง</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const fetchBtn = document.getElementById('btnQuickFetchTikTok');
+          if (fetchBtn) {
+            fetchBtn.addEventListener('click', () => triggerQuickTikTokFetch(fetchBtn));
+          }
+
+          document.getElementById('btnQuickSaveNew').addEventListener('click', async () => {
+            const fVal = Number(document.getElementById('qNewFollowers').value) || 0;
+            const newKol = normalizeKol({
+              id: generateNextKolId(),
+              name: document.getElementById('qNewName').value.trim() || defaultName,
+              type: fVal < 50000 ? 'KOC' : 'KOL',
+              category: document.getElementById('qNewCategory').value.trim() || 'Lifestyle',
+              platform: parsed.platform,
+              url: parsed.url,
+              followers: fVal,
+              engagementRate: 0,
+              contactName: 'ติดต่อตรง',
+              contactChannel: 'Line',
+              contactInfo: document.getElementById('qNewContact').value.trim(),
+              rate: Number(document.getElementById('qNewRate').value) || 0,
+              deliverables: '',
+              status: document.getElementById('qNewStatus').value,
+              rating: 3,
+              lastWorked: '',
+              notes: '',
+              followersUpdatedAt: liveData ? new Date().toISOString() : ''
+            });
+
+            allKols.unshift(newKol);
+            await persistAll(false);
+            showToast(`เพิ่มและบันทึก "${newKol.name}" ลงระบบเรียบร้อยแล้ว`, 'success');
+            document.getElementById('quickUrlInput').value = '';
+            document.getElementById('btnClearUrl').classList.add('hidden');
+            quickCheckState = { parsed: null, matched: null, liveData: null };
+            container.classList.add('hidden');
+          });
+
+          document.getElementById('btnQuickFullForm').addEventListener('click', () => {
+            openKolFormModal({
+              id: generateNextKolId(),
+              name: document.getElementById('qNewName').value.trim() || defaultName,
+              type: 'KOL',
+              category: document.getElementById('qNewCategory').value.trim(),
+              platform: parsed.platform,
+              url: parsed.url,
+              followers: Number(document.getElementById('qNewFollowers').value) || 0,
+              contactInfo: document.getElementById('qNewContact').value.trim(),
+              rate: Number(document.getElementById('qNewRate').value) || 0,
+              status: document.getElementById('qNewStatus').value
+            }, true);
+          });
+        }
+      }
+
+      async function triggerQuickTikTokFetch(btn) {
+        const { parsed } = quickCheckState;
+        if (!parsed || !parsed.username) return;
+        const orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '⏳ กำลังดึงยอด...';
+        try {
+          const live = await fetchTikTokLiveFollowers(parsed.username);
+          quickCheckState.liveData = live;
+          showToast(`ดึงยอดสดสำเร็จ: ${formatNumber(live.followerCount)} ผู้ติดตาม`, 'success');
+          renderQuickCheckResult();
+        } catch (err) {
+          console.error('TikTok live fetch error:', err);
+          showToast('ไม่สามารถดึงยอดจาก RapidAPI ได้ กรุณาเช็ก API Key หรือโควต้า', 'error');
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+      }
+
+      // =========================================================================
+      // 6. UPDATE FOLLOWERS (INDIVIDUAL & BULK)
+      // =========================================================================
+      async function updateSingleFollowers(kolId, triggerBtn = null) {
+        const idx = allKols.findIndex((k) => k.id === kolId);
+        if (idx < 0) return;
+        const kol = allKols[idx];
+
+        const parsed = parseProfileUrl(kol.url);
+        const isTikTok = parsed && parsed.platform === 'TikTok' && parsed.username;
+
+        if (!isTikTok || !rapidApiKey) {
+          const reason = !isTikTok
+            ? `แพลตฟอร์ม ${kol.platform || 'นี้'} หรือลิงก์ช่องยังไม่รองรับดึงยอด TikTok อัตโนมัติ สามารถกรอกยอดใหม่แล้วบันทึกได้เลยครับ`
+            : 'ยังไม่ได้ตั้งค่า RapidAPI Key สำหรับดึงยอด TikTok อัตโนมัติ สามารถกรอกยอดใหม่เองหรือกดตั้งค่า API Key ด้านล่างครับ';
+          openManualUpdateModal(kol, reason);
+          return;
+        }
+
+        const orig = triggerBtn ? triggerBtn.innerHTML : '';
+        if (triggerBtn) {
+          triggerBtn.disabled = true;
+          triggerBtn.innerHTML = '⏳';
+        }
+
+        try {
+          const live = await fetchTikTokLiveFollowers(parsed.username);
+          const oldVal = Number(kol.followers) || 0;
+          const newVal = live.followerCount;
+          const diff = newVal - oldVal;
+          const diffStr = diff > 0 ? `+${formatNumber(diff)}` : diff < 0 ? formatNumber(diff) : 'เท่าเดิม';
+
+          allKols[idx] = {
+            ...kol,
+            followers: newVal,
+            followersUpdatedAt: new Date().toISOString()
+          };
+          await persistAll(false);
+          showToast(`อัปเดต ${kol.name}: ${formatNumber(oldVal)} → ${formatNumber(newVal)} (${diffStr})`, 'success');
+
+          if (currentDetailKolId === kolId && !document.getElementById('kolDetailModal').classList.contains('hidden')) {
+            openDetailModal(kolId);
+          }
+        } catch (err) {
+          console.error('Single update error:', err);
+          showToast('ดึงยอดจาก RapidAPI ไม่สำเร็จ', 'error');
+          openManualUpdateModal(kol, 'ไม่สามารถเชื่อมต่อ RapidAPI ได้ กรุณากรอกยอดผู้ติดตามใหม่ด้วยตนเองครับ');
+        } finally {
+          if (triggerBtn) {
+            triggerBtn.disabled = false;
+            triggerBtn.innerHTML = orig;
+          }
+        }
+      }
+
+      function openManualUpdateModal(kol, reason) {
+        document.getElementById('mKolId').value = kol.id;
+        document.getElementById('mReasonBox').textContent = reason;
+        document.getElementById('mKolName').textContent = kol.name;
+        document.getElementById('mOldFollowers').textContent = formatNumber(kol.followers);
+        document.getElementById('mNewFollowers').value = Number(kol.followers) || 0;
+        document.getElementById('manualUpdateModal').classList.remove('hidden');
+      }
+
+      function getEligibleTikTokKols() {
+        return allKols.filter((k) => {
+          const p = parseProfileUrl(k.url);
+          return p && p.platform === 'TikTok' && p.username;
+        });
+      }
+
+      function openBulkUpdateModal() {
+        const eligible = getEligibleTikTokKols();
+        document.getElementById('bulkEligibleCount').textContent = `${eligible.length} ช่อง`;
+        document.getElementById('bulkQuotaCount').textContent = `${eligible.length} ครั้ง`;
+
+        const warn = document.getElementById('bulkNoKeyWarn');
+        const startBtn = document.getElementById('btnStartBulk');
+        if (!rapidApiKey) {
+          warn.classList.remove('hidden');
+          startBtn.disabled = true;
+        } else {
+          warn.classList.add('hidden');
+          startBtn.disabled = eligible.length === 0;
+        }
+
+        document.getElementById('bulkStepConfirm').classList.remove('hidden');
+        document.getElementById('bulkStepProgress').classList.add('hidden');
+        document.getElementById('bulkUpdateModal').classList.remove('hidden');
+      }
+
+      async function startBulkUpdate() {
+        const eligible = getEligibleTikTokKols();
+        if (!rapidApiKey || eligible.length === 0) return;
+
+        bulkRunning = true;
+        bulkCancelled = false;
+
+        document.getElementById('bulkStepConfirm').classList.add('hidden');
+        document.getElementById('bulkStepProgress').classList.remove('hidden');
+        document.getElementById('btnStopBulk').classList.remove('hidden');
+        document.getElementById('btnDoneBulk').classList.add('hidden');
+
+        const logEl = document.getElementById('bulkLog');
+        logEl.innerHTML = '';
+
+        let ok = 0;
+        let fail = 0;
+
+        for (let i = 0; i < eligible.length; i++) {
+          if (bulkCancelled) {
+            logEl.innerHTML += `<div style="color:var(--amber-600);">⚠ หยุดการอัปเดตโดยผู้ใช้</div>`;
+            break;
+          }
+
+          const kol = eligible[i];
+          const parsed = parseProfileUrl(kol.url);
+          document.getElementById('bulkProgressBar').style.width = `${Math.round((i / eligible.length) * 100)}%`;
+          document.getElementById('bulkCounter').textContent = `${i + 1} / ${eligible.length}`;
+          document.getElementById('bulkCurrentName').textContent = `กำลังดึงยอด: ${kol.name} (@${parsed.username})`;
+
+          try {
+            const live = await fetchTikTokLiveFollowers(parsed.username);
+            const idx = allKols.findIndex((k) => k.id === kol.id);
+            if (idx >= 0) {
+              const oldVal = Number(allKols[idx].followers) || 0;
+              const diff = live.followerCount - oldVal;
+              const diffStr = diff > 0 ? `+${formatNumber(diff)}` : formatNumber(diff);
+              allKols[idx] = {
+                ...allKols[idx],
+                followers: live.followerCount,
+                followersUpdatedAt: new Date().toISOString()
+              };
+              ok++;
+              logEl.innerHTML += `<div style="color:var(--emerald-600);">✓ ${escapeHtml(kol.name)}: ${formatNumber(oldVal)} → ${formatNumber(live.followerCount)} (${diffStr})</div>`;
+            }
+          } catch {
+            fail++;
+            logEl.innerHTML += `<div style="color:var(--rose-600);">✗ ${escapeHtml(kol.name)}: ดึงข้อมูลไม่สำเร็จ</div>`;
+          }
+
+          logEl.scrollTop = logEl.scrollHeight;
+          if (i < eligible.length - 1 && !bulkCancelled) {
+            await new Promise((r) => setTimeout(r, 400));
+          }
+        }
+
+        document.getElementById('bulkProgressBar').style.width = '100%';
+        document.getElementById('bulkStatusLabel').textContent = bulkCancelled ? 'หยุดการอัปเดตแล้ว' : 'อัปเดตเสร็จสิ้น!';
+        document.getElementById('bulkCurrentName').textContent = `สรุปผล: สำเร็จ ${ok} ช่อง, ไม่สำเร็จ ${fail} ช่อง`;
+        document.getElementById('btnStopBulk').classList.add('hidden');
+        document.getElementById('btnDoneBulk').classList.remove('hidden');
+        bulkRunning = false;
+
+        await persistAll(false);
+        showToast(`อัปเดตยอด TikTok เสร็จสิ้น (${ok}/${eligible.length} ช่อง)`, 'success');
+      }
+
+      // =========================================================================
+      // 7. FILTERING & RENDERING
+      // =========================================================================
+      function refreshCategoryDropdown() {
+        const select = document.getElementById('filterCategory');
+        const prev = select.value;
+        const cats = [...new Set(allKols.map((k) => (k.category || '').trim()).filter(Boolean))].sort();
+        select.innerHTML = '<option value="">ทุกหมวดหมู่</option>' +
+          cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (cats.includes(prev)) select.value = prev;
+      }
+
+      function getFilteredKols() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const cat = document.getElementById('filterCategory').value;
+        const plat = document.getElementById('filterPlatform').value;
+        const tier = document.getElementById('filterTier').value;
+        const status = document.getElementById('filterStatus').value;
+        const maxBudget = Number(document.getElementById('filterMaxBudget').value) || 0;
+
+        return allKols.filter((k) => {
+          if (q) {
+            const hay = `${k.name} ${k.id} ${k.notes} ${k.contactInfo} ${k.contactName} ${k.category}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          if (cat && k.category !== cat) return false;
+          if (plat && k.platform !== plat) return false;
+          if (tier && calculateTier(k.followers) !== tier) return false;
+          if (status && k.status !== status) return false;
+          if (maxBudget > 0 && (Number(k.rate) || 0) > maxBudget) return false;
+
+          if (activeQuickFilter === 'repeat' && k.status !== 'เคยร่วมงาน-แนะนำซ้ำ') return false;
+          if (activeQuickFilter === 'under10k' && (Number(k.rate) || 0) > 10000) return false;
+          return true;
+        });
+      }
+
+      function updateKPIs(filtered) {
+        const total = allKols.length;
+        const repeat = allKols.filter((k) => k.status === 'เคยร่วมงาน-แนะนำซ้ำ').length;
+        const rated = allKols.filter((k) => Number(k.rate) > 0);
+        const avgRate = rated.length > 0 ? rated.reduce((s, k) => s + Number(k.rate), 0) / rated.length : 0;
+        const totalSpend = allCampaigns.reduce((s, c) => s + (Number(c.cost) || 0), 0);
+
+        document.getElementById('kpiTotal').textContent = formatNumber(total);
+        document.getElementById('kpiFilteredSub').textContent = `แสดงผล ${formatNumber(filtered.length)} ราย`;
+        document.getElementById('kpiRepeat').textContent = formatNumber(repeat);
+        document.getElementById('kpiRepeatPct').textContent = total > 0 ? `${Math.round((repeat / total) * 100)}% ของทั้งหมด` : '0% ของทั้งหมด';
+        document.getElementById('kpiAvgRate').textContent = formatCurrency(avgRate);
+        document.getElementById('kpiTotalSpend').textContent = formatCurrency(totalSpend);
+        document.getElementById('kpiCampCount').textContent = `จาก ${formatNumber(allCampaigns.length)} แคมเปญ`;
+      }
+
+      function renderApp() {
+        refreshCategoryDropdown();
+        const filtered = getFilteredKols();
+        updateKPIs(filtered);
+
+        const hasSample = allKols.some((k) => k._sample);
+        document.getElementById('btnClearSample').classList.toggle('hidden', !hasSample);
+
+        const emptyDb = document.getElementById('emptyDbState');
+        const emptyFilter = document.getElementById('emptyFilterState');
+        const cardView = document.getElementById('cardViewContainer');
+        const tableView = document.getElementById('tableViewContainer');
+
+        if (allKols.length === 0) {
+          emptyDb.classList.remove('hidden');
+          emptyFilter.classList.add('hidden');
+          cardView.classList.add('hidden');
+          tableView.classList.add('hidden');
+          return;
+        }
+
+        emptyDb.classList.add('hidden');
+
+        if (filtered.length === 0) {
+          emptyFilter.classList.remove('hidden');
+          cardView.classList.add('hidden');
+          tableView.classList.add('hidden');
+          return;
+        }
+
+        emptyFilter.classList.add('hidden');
+
+        if (viewMode === 'card') {
+          cardView.classList.remove('hidden');
+          tableView.classList.add('hidden');
+          renderCards(filtered);
+        } else {
+          cardView.classList.add('hidden');
+          tableView.classList.remove('hidden');
+          renderTable(filtered);
+        }
+      }
+
+      function renderCards(list) {
+        const container = document.getElementById('cardViewContainer');
+        container.innerHTML = list.map((k) => {
+          const st = STATUS_MAP[k.status] || STATUS_MAP['ยังไม่เคยร่วมงาน'];
+          const platClass = PLATFORM_CLASS[k.platform] || 'plat-other';
+          const tier = calculateTier(k.followers);
+          const initial = (k.name || 'K').trim().charAt(0).toUpperCase();
+          const upd = formatDateDMY(k.followersUpdatedAt);
+
+          return `
+            <article class="kol-card">
+              <div class="status-strip ${st.bar}"></div>
+              <div class="kol-card-body">
+                <div class="kol-card-head">
+                  <div class="kol-identity" data-action="detail" data-id="${escapeHtml(k.id)}">
+                    <div class="kol-avatar">${escapeHtml(initial)}</div>
+                    <div style="min-width:0;">
+                      <div class="kol-meta-tags">
+                        <span class="tag tag-code">${escapeHtml(k.id)}</span>
+                        <span class="tag ${platClass}">${escapeHtml(k.platform)}</span>
+                        <span class="tag tag-type">${escapeHtml(k.type)}</span>
+                      </div>
+                      <div class="kol-name">${escapeHtml(k.name)}</div>
+                      <div style="font-size:12.5px; color:var(--slate-500);">${escapeHtml(k.category)}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:4px; flex-shrink:0;">
+                    <button type="button" class="btn btn-soft-amber btn-icon" data-action="update" data-id="${escapeHtml(k.id)}" title="อัปเดตยอดผู้ติดตาม">🔄</button>
+                    <button type="button" class="btn btn-secondary btn-icon" data-action="edit" data-id="${escapeHtml(k.id)}" title="แก้ไข">✏️</button>
+                    <button type="button" class="btn btn-soft-rose btn-icon" data-action="delete" data-id="${escapeHtml(k.id)}" title="ลบ">🗑️</button>
+                  </div>
+                </div>
+
+                <div class="kol-status-row">
+                  <span class="status-badge ${st.badge}">
+                    <span style="width:7px; height:7px; border-radius:50%; background:${st.dot}; display:inline-block;"></span>
+                    ${escapeHtml(k.status)}
+                  </span>
+                  <span class="stars">${renderStars(k.rating)}</span>
+                </div>
+
+                <div class="kol-metrics">
+                  <div>
+                    <div class="metric-label">ผู้ติดตาม</div>
+                    <div class="metric-val">${formatCompact(k.followers)}</div>
+                    <div class="metric-sub">${tier}</div>
+                    ${upd ? `<div class="metric-updated">อัปเดต: ${upd}</div>` : ''}
+                  </div>
+                  <div style="border-left:1px solid var(--slate-200); border-right:1px solid var(--slate-200);">
+                    <div class="metric-label">ER%</div>
+                    <div class="metric-val" style="color:var(--indigo-600);">${(Number(k.engagementRate) || 0).toFixed(1)}%</div>
+                    <div class="metric-updated">Engagement</div>
+                  </div>
+                  <div>
+                    <div class="metric-label">เรทเริ่มต้น</div>
+                    <div class="metric-val">${formatCurrency(k.rate)}</div>
+                    <div class="metric-updated">บาท</div>
+                  </div>
+                </div>
+
+                ${k.notes ? `<div class="kol-notes-box"><strong>โน้ต:</strong> ${escapeHtml(k.notes)}</div>` : ''}
+
+                <div class="kol-card-actions">
+                  <button type="button" class="btn btn-secondary btn-sm btn-contact-copy" data-action="copy" data-id="${escapeHtml(k.id)}" title="คลิกเพื่อคัดลอกข้อมูลติดต่อ">
+                    📋 ${escapeHtml(k.contactChannel)}: ${escapeHtml(k.contactInfo || '-')}
+                  </button>
+                  <button type="button" class="btn btn-primary btn-sm" data-action="outreach" data-id="${escapeHtml(k.id)}">💬 ทักงาน</button>
+                  <button type="button" class="btn btn-soft-indigo btn-sm" data-action="detail" data-id="${escapeHtml(k.id)}" title="รายละเอียดและประวัติแคมเปญ">📊</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderTable(list) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = list.map((k) => {
+          const st = STATUS_MAP[k.status] || STATUS_MAP['ยังไม่เคยร่วมงาน'];
+          const platClass = PLATFORM_CLASS[k.platform] || 'plat-other';
+          const tier = calculateTier(k.followers);
+          const upd = formatDateDMY(k.followersUpdatedAt);
+
+          return `
+            <tr>
+              <td>
+                <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" data-action="detail" data-id="${escapeHtml(k.id)}">
+                  <span style="width:4px; height:36px; border-radius:4px; background:${st.dot}; flex-shrink:0;"></span>
+                  <div>
+                    <div style="font-weight:700; color:var(--slate-900);">${escapeHtml(k.name)}</div>
+                    <div style="font-size:12px; color:var(--slate-400);">${escapeHtml(k.id)} • ${escapeHtml(k.contactInfo || '-')}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div style="font-weight:600;">${escapeHtml(k.category)}</div>
+                <div style="font-size:12px; color:var(--slate-500);">${escapeHtml(k.type)}</div>
+              </td>
+              <td><span class="tag ${platClass}">${escapeHtml(k.platform)}</span></td>
+              <td class="text-right">
+                <div style="font-weight:700;">${formatNumber(k.followers)}</div>
+                <div style="font-size:11.5px; color:var(--indigo-600); font-weight:600;">${tier}</div>
+                ${upd ? `<div class="metric-updated">อัปเดต: ${upd}</div>` : ''}
+              </td>
+              <td class="text-right" style="font-weight:700; color:var(--indigo-600);">${(Number(k.engagementRate) || 0).toFixed(1)}%</td>
+              <td class="text-right" style="font-weight:700;">${formatCurrency(k.rate)}</td>
+              <td>
+                <span class="status-badge ${st.badge}" style="font-size:11.5px;">${escapeHtml(k.status)}</span>
+                <div class="stars" style="font-size:12px; margin-top:3px;">${renderStars(k.rating)}</div>
+              </td>
+              <td class="text-right">
+                <div style="display:inline-flex; gap:4px;">
+                  <button type="button" class="btn btn-soft-amber btn-icon" data-action="update" data-id="${escapeHtml(k.id)}" title="อัปเดตยอด">🔄</button>
+                  <button type="button" class="btn btn-secondary btn-icon" data-action="copy" data-id="${escapeHtml(k.id)}" title="คัดลอกติดต่อ">📋</button>
+                  <button type="button" class="btn btn-soft-indigo btn-icon" data-action="outreach" data-id="${escapeHtml(k.id)}" title="ข้อความทักงาน">💬</button>
+                  <button type="button" class="btn btn-secondary btn-icon" data-action="detail" data-id="${escapeHtml(k.id)}" title="รายละเอียด & แคมเปญ">📊</button>
+                  <button type="button" class="btn btn-secondary btn-icon" data-action="edit" data-id="${escapeHtml(k.id)}" title="แก้ไข">✏️</button>
+                  <button type="button" class="btn btn-soft-rose btn-icon" data-action="delete" data-id="${escapeHtml(k.id)}" title="ลบ">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // 8. MODALS: ADD/EDIT, DETAIL & CAMPAIGNS, OUTREACH
+      // =========================================================================
+      function openKolFormModal(kol = null, isPrefillNew = false) {
+        const form = document.getElementById('kolForm');
+        form.reset();
+
+        const isEdit = Boolean(kol && kol.id && !isPrefillNew && allKols.some((k) => k.id === kol.id));
+        document.getElementById('kolFormTitle').textContent = isEdit ? `แก้ไขข้อมูล: ${kol.name}` : 'เพิ่มรายชื่อ KOL / KOC ใหม่';
+        document.getElementById('formEditId').value = isEdit ? kol.id : '';
+
+        document.getElementById('fId').value = kol?.id || generateNextKolId();
+        document.getElementById('fName').value = kol?.name || '';
+        document.getElementById('fType').value = kol?.type || 'KOL';
+        document.getElementById('fCategory').value = kol?.category || '';
+        document.getElementById('fPlatform').value = kol?.platform || 'TikTok';
+        document.getElementById('fUrl').value = kol?.url || '';
+        document.getElementById('fFollowers').value = Number(kol?.followers) || 0;
+        document.getElementById('fER').value = Number(kol?.engagementRate) || 0;
+        document.getElementById('fContactName').value = kol?.contactName || '';
+        document.getElementById('fContactChannel').value = kol?.contactChannel || 'Line';
+        document.getElementById('fContactInfo').value = kol?.contactInfo || '';
+        document.getElementById('fRate').value = Number(kol?.rate) || 0;
+        document.getElementById('fStatus').value = kol?.status || 'ยังไม่เคยร่วมงาน';
+        document.getElementById('fRating').value = String(kol?.rating || 3);
+        document.getElementById('fLastWorked').value = kol?.lastWorked || '';
+        document.getElementById('fDeliverables').value = kol?.deliverables || '';
+        document.getElementById('fNotes').value = kol?.notes || '';
+
+        document.getElementById('fTierPreview').textContent = `ระดับ Tier อัตโนมัติ: ${calculateTier(document.getElementById('fFollowers').value)}`;
+        document.getElementById('kolFormModal').classList.remove('hidden');
+      }
+
+      function openDetailModal(kolId) {
+        const kol = allKols.find((k) => k.id === kolId);
+        if (!kol) return;
+        currentDetailKolId = kolId;
+
+        const st = STATUS_MAP[kol.status] || STATUS_MAP['ยังไม่เคยร่วมงาน'];
+        document.getElementById('detailName').textContent = kol.name || '-';
+        document.getElementById('detailSub').textContent = `${kol.id} • ${kol.type} • ${kol.category} • ${kol.platform}`;
+
+        const badge = document.getElementById('detailStatusBadge');
+        badge.className = `status-badge ${st.badge}`;
+        badge.innerHTML = `<span style="width:7px; height:7px; border-radius:50%; background:${st.dot}; display:inline-block;"></span> ${escapeHtml(kol.status)}`;
+        document.getElementById('detailStars').innerHTML = renderStars(kol.rating);
+
+        document.getElementById('detailFollowers').textContent = formatNumber(kol.followers);
+        const upd = formatDateDMY(kol.followersUpdatedAt);
+        document.getElementById('detailUpdatedAt').textContent = upd ? `อัปเดต: ${upd}` : 'ยังไม่เคยอัปเดตยอด';
+        document.getElementById('detailTier').textContent = calculateTier(kol.followers);
+        document.getElementById('detailER').textContent = `ER: ${(Number(kol.engagementRate) || 0).toFixed(1)}%`;
+        document.getElementById('detailRate').textContent = formatCurrency(kol.rate);
+
+        document.getElementById('detailContactName').textContent = kol.contactName || '-';
+        document.getElementById('detailContactInfo').textContent = `${kol.contactChannel}: ${kol.contactInfo || '-'}`;
+
+        const urlLink = document.getElementById('detailUrlLink');
+        if (kol.url) {
+          urlLink.href = kol.url;
+          urlLink.textContent = kol.url;
+        } else {
+          urlLink.removeAttribute('href');
+          urlLink.textContent = 'ไม่ได้ระบุลิงก์';
+        }
+
+        document.getElementById('detailDeliverables').textContent = kol.deliverables || '-';
+        document.getElementById('detailLastWorked').textContent = kol.lastWorked || '-';
+        document.getElementById('detailNotes').textContent = kol.notes || '-';
+        document.getElementById('cPlatform').value = kol.platform || 'TikTok';
+
+        const kolCamps = allCampaigns.filter((c) => c.kolId === kol.id);
+        let sumCost = 0;
+        let sumViews = 0;
+        kolCamps.forEach((c) => {
+          sumCost += Number(c.cost) || 0;
+          sumViews += Number(c.views) || 0;
+        });
+
+        document.getElementById('detailAvgCpv').textContent = sumViews > 0 ? `฿${(sumCost / sumViews).toFixed(2)}` : '-';
+        document.getElementById('detailCampaignSummary').textContent = `${kolCamps.length} แคมเปญ • งบรวม ${formatCurrency(sumCost)}`;
+
+        const tableWrap = document.getElementById('campaignTableContainer');
+        if (kolCamps.length === 0) {
+          tableWrap.innerHTML = `<div style="padding:20px; text-align:center; color:var(--slate-400); font-size:13px;">ยังไม่มีประวัติแคมเปญ ลองเพิ่มแคมเปญแรกด้านบนเพื่อคำนวณ CPV อัตโนมัติ</div>`;
+        } else {
+          tableWrap.innerHTML = `
+            <table class="campaign-table">
+              <thead>
+                <tr>
+                  <th>แคมเปญ / วันที่</th>
+                  <th>แพลตฟอร์ม &amp; ขอบเขตงาน</th>
+                  <th class="text-right">งบจ่ายจริง</th>
+                  <th class="text-right">ยอดวิว</th>
+                  <th class="text-right">CPV</th>
+                  <th>ฟีดแบ็ก / ลิงก์</th>
+                  <th class="text-center">ลบ</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${kolCamps.map((c) => {
+                  const cpv = (Number(c.views) || 0) > 0 ? `฿${(Number(c.cost) / Number(c.views)).toFixed(2)}` : '-';
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;">${escapeHtml(c.name)}</div>
+                        <div style="font-size:11px; color:var(--slate-400);">${escapeHtml(c.date || '-')}</div>
+                      </td>
+                      <td>
+                        <div>${escapeHtml(c.platform || '-')}</div>
+                        <div style="font-size:11.5px; color:var(--slate-500);">${escapeHtml(c.deliverables || '-')}</div>
+                      </td>
+                      <td class="text-right">${formatCurrency(c.cost)}</td>
+                      <td class="text-right">
+                        <div>${formatNumber(c.views)}</div>
+                        ${c.engagement ? `<div style="font-size:11px; color:var(--slate-400);">Eng: ${formatNumber(c.engagement)}</div>` : ''}
+                      </td>
+                      <td class="text-right" style="font-weight:700; color:var(--emerald-600);">${cpv}</td>
+                      <td>
+                        <div>${escapeHtml(c.feedback || '-')}</div>
+                        ${c.link ? `<a href="${escapeHtml(c.link)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">เปิดลิงก์งาน ↗</a>` : ''}
+                      </td>
+                      <td class="text-center">
+                        <button type="button" class="btn btn-soft-rose btn-icon" data-del-camp="${escapeHtml(c.id)}" title="ลบแคมเปญ">🗑️</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          `;
+        }
+
+        document.getElementById('kolDetailModal').classList.remove('hidden');
+      }
+
+      function openOutreachModal(kolId) {
+        const kol = allKols.find((k) => k.id === kolId);
+        if (!kol) return;
+        currentOutreachKol = kol;
+        currentOutreachTab = kol.status?.includes('เคยร่วมงาน') ? 'repeat' : 'first';
+        renderOutreachText();
+        document.getElementById('outreachModal').classList.remove('hidden');
+      }
+
+      function renderOutreachText() {
+        if (!currentOutreachKol) return;
+        const name = currentOutreachKol.name || 'คุณ KOL';
+        const plat = currentOutreachKol.platform || 'ช่องทางของคุณ';
+
+        document.getElementById('tabOutreachRepeat').classList.toggle('active', currentOutreachTab === 'repeat');
+        document.getElementById('tabOutreachFirst').classList.toggle('active', currentOutreachTab === 'first');
+
+        const repeatTpl = `สวัสดีครับ/ค่ะ ${name} 👋\n\nจากทีมงานแบรนด์ [ชื่อแบรนด์ของคุณ] นะครับ/คะ ขอบคุณมากเลยครับสำหรับงานรอบที่ผ่านมา ผลตอบรับดีมากเลยครับ!\n\nรอบนี้ทางแบรนด์กำลังจะมีแคมเปญใหม่ช่วง [ระบุเดือน/ช่วงเวลา] อยากชวน ${name} มาร่วมงานด้วยกันอีกครั้งบน ${plat} ครับ/ค่ะ\n\nไม่ทราบว่าช่วงนี้คิวว่างและยังใช้เรทราคาเดิมอยู่ไหมครับ? หากสะดวกสามารถแจ้งรายละเอียดเพิ่มเติมได้เลยนะครับ/คะ 🙏`;
+
+        const firstTpl = `สวัสดีครับ/ค่ะ ${name} 👋\n\nติดต่อจากทีมการตลาดแบรนด์ [ชื่อแบรนด์ของคุณ] นะครับ/คะ ทางทีมติดตามผลงานของ ${name} บน ${plat} และชอบสไตล์การนำเสนอมากเลยครับ\n\nทางแบรนด์มีแคมเปญใหม่เกี่ยวกับ [ระบุสินค้า/แคมเปญ] ที่เหมาะกับสไตล์ช่องมากๆ จึงอยากสอบถามคิวงานและขอรับ Rate Card สำหรับรีวิวบน ${plat} ครับ/ค่ะ\n\nขอบคุณมากครับ/ค่ะ 🙏`;
+
+        document.getElementById('outreachTextarea').value = currentOutreachTab === 'repeat' ? repeatTpl : firstTpl;
+      }
+
+      // =========================================================================
+      // 9. EXCEL IMPORT / EXPORT / TEMPLATE (WITH !cols & CSV FALLBACK)
+      // =========================================================================
+      function downloadCsvFallback(rows, filename) {
+        const csvLines = rows.map((row) =>
+          row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+        );
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportToExcel(isTemplate = false) {
+        const headers = EXCEL_COLUMNS.map((c) => c.header);
+        const source = isTemplate ? SAMPLE_KOLS.slice(0, 2) : allKols;
+
+        if (!isTemplate && source.length === 0) {
+          showToast('ยังไม่มีข้อมูลสำหรับส่งออก', 'warning');
+          return;
+        }
+
+        const dataRows = source.map((k) =>
+          EXCEL_COLUMNS.map((col) => {
+            if (col.key === 'tier') return calculateTier(k.followers);
+            return k[col.key] ?? '';
+          })
+        );
+
+        const fileBase = isTemplate ? 'KOL_Finder_Web_Template' : `KOL_Database_${new Date().toISOString().slice(0, 10)}`;
+
+        if (typeof XLSX !== 'undefined') {
+          try {
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+            ws['!cols'] = EXCEL_COLUMNS.map((c) => ({ wch: c.wch }));
+            XLSX.utils.book_append_sheet(wb, ws, 'KOL_Database');
+
+            if (!isTemplate && allCampaigns.length > 0) {
+              const campHeaders = ['รหัสแคมเปญ', 'รหัส KOL', 'ชื่อแคมเปญ', 'วันที่', 'แพลตฟอร์ม', 'ขอบเขตงาน', 'งบจ่ายจริง', 'ยอดวิว', 'Engagement', 'ลิงก์งาน', 'ฟีดแบ็ก'];
+              const campRows = allCampaigns.map((c) => [c.id, c.kolId, c.name, c.date, c.platform, c.deliverables, c.cost, c.views, c.engagement, c.link, c.feedback]);
+              const wsCamp = XLSX.utils.aoa_to_sheet([campHeaders, ...campRows]);
+              wsCamp['!cols'] = [14, 12, 26, 14, 14, 24, 14, 14, 14, 30, 28].map((wch) => ({ wch }));
+              XLSX.utils.book_append_sheet(wb, wsCamp, 'Campaign_History');
+            }
+
+            XLSX.writeFile(wb, `${fileBase}.xlsx`);
+            showToast(isTemplate ? 'ดาวน์โหลดไฟล์ต้นแบบ Excel เรียบร้อยแล้ว' : `ส่งออก Excel (${source.length} รายชื่อ) สำเร็จ`, 'success');
+            return;
+          } catch (err) {
+            console.error('XLSX export error, falling back to CSV:', err);
+          }
+        }
+
+        downloadCsvFallback([headers, ...dataRows], `${fileBase}.csv`);
+        showToast('ส่งออกไฟล์ CSV (โหมดออฟไลน์) เรียบร้อยแล้ว', 'info');
+      }
+
+      async function handleExcelImport(file) {
+        if (!file) return;
+        try {
+          let rows = [];
+          if (typeof XLSX !== 'undefined') {
+            const buf = await file.arrayBuffer();
+            const wb = XLSX.read(buf, { type: 'array' });
+            const sheetName = wb.SheetNames.includes('KOL_Database') ? 'KOL_Database' : wb.SheetNames[0];
+            rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+          } else {
+            const text = await file.text();
+            const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+            if (lines.length < 2) throw new Error('EMPTY');
+            const hdrs = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim());
+            rows = lines.slice(1).map((line) => {
+              const vals = line.split(',').map((v) => v.replace(/^"|"$/g, '').trim());
+              const obj = {};
+              hdrs.forEach((h, i) => { obj[h] = vals[i] || ''; });
+              return obj;
+            });
+          }
+
+          const pick = (row, keys) => {
+            for (const k of keys) {
+              if (row[k] !== undefined && row[k] !== '') return row[k];
+            }
+            return '';
+          };
+
+          let count = 0;
+          for (const row of rows) {
+            const name = String(pick(row, ['ชื่อช่อง', 'ชื่อช่อง / ชื่อ KOL', 'name', 'Name'])).trim();
+            if (!name) continue;
+            const followers = Number(String(pick(row, ['ผู้ติดตาม', 'จำนวนผู้ติดตาม', 'followers'])).replace(/,/g, '')) || 0;
+            const rate = Number(String(pick(row, ['เรทราคาเริ่มต้น (บาท)', 'เรทราคาเริ่มต้น', 'rate'])).replace(/,/g, '')) || 0;
+            const er = Number(String(pick(row, ['ER (%)', 'Engagement Rate', 'engagementRate'])).replace(/%/g, '')) || 0;
+
+            allKols.push(normalizeKol({
+              id: String(pick(row, ['รหัส KOL', 'รหัส', 'id', 'code']) || generateNextKolId()).trim(),
+              name,
+              type: String(pick(row, ['ประเภท', 'type']) || 'KOL').trim(),
+              category: String(pick(row, ['หมวดหมู่', 'category']) || 'Lifestyle').trim(),
+              platform: String(pick(row, ['แพลตฟอร์ม', 'แพลตฟอร์มหลัก', 'platform']) || 'TikTok').trim(),
+              url: String(pick(row, ['ลิงก์ช่อง (URL)', 'ลิงก์ช่อง', 'URL', 'url'])).trim(),
+              followers,
+              engagementRate: er,
+              contactName: String(pick(row, ['ชื่อผู้ติดต่อ/สังกัด', 'ผู้ติดต่อ', 'contactName'])).trim(),
+              contactChannel: String(pick(row, ['ช่องทางติดต่อ', 'contactChannel']) || 'Line').trim(),
+              contactInfo: String(pick(row, ['ข้อมูลติดต่อ', 'contactInfo'])).trim(),
+              rate,
+              deliverables: String(pick(row, ['รูปแบบงานที่ถนัด', 'deliverables', 'contentStyle'])).trim(),
+              status: String(pick(row, ['สถานะการร่วมงาน', 'สถานะ', 'status']) || 'ยังไม่เคยร่วมงาน').trim(),
+              rating: Number(pick(row, ['คะแนน (1-5)', 'คะแนน', 'rating'])) || 3,
+              lastWorked: String(pick(row, ['วันที่ร่วมงานล่าสุด', 'lastWorked'])).trim(),
+              notes: String(pick(row, ['หมายเหตุ', 'notes'])).trim()
+            }));
+            count++;
+          }
+
+          if (count === 0) {
+            showToast('ไม่พบรายชื่อในไฟล์ที่นำเข้า', 'warning');
+            return;
+          }
+
+          await persistAll(false);
+          showToast(`นำเข้าข้อมูลสำเร็จ ${count} รายชื่อ`, 'success');
+        } catch (err) {
+          console.error('Import error:', err);
+          showToast('ไม่สามารถอ่านไฟล์ได้ กรุณาใช้ไฟล์จากต้นแบบ Excel', 'error');
+        }
+      }
+
+      // =========================================================================
+      // 10. EVENT BINDINGS
+      // =========================================================================
+      function bindEvents() {
+        // Header Buttons
+        document.getElementById('btnAddKol').addEventListener('click', () => openKolFormModal(null));
+        document.getElementById('btnAddKolEmpty').addEventListener('click', () => openKolFormModal(null));
+
+        const openGsheetModal = () => {
+          document.getElementById('gsheetUrlInput').value = gsheetUrl;
+          document.getElementById('gsheetAutoSyncToggle').checked = autoSyncEnabled;
+          document.getElementById('gsheetEmptyPrompt').classList.add('hidden');
+          document.getElementById('gsheetModal').classList.remove('hidden');
+        };
+        document.getElementById('btnGoogleSheets').addEventListener('click', openGsheetModal);
+        document.getElementById('syncStatusBadge').addEventListener('click', openGsheetModal);
+        document.getElementById('btnSheetEmpty').addEventListener('click', openGsheetModal);
+
+        document.getElementById('btnPullFromSheet').addEventListener('click', () => pullFromGoogleSheets(gsheetUrl, false));
+        document.getElementById('btnBulkUpdate').addEventListener('click', openBulkUpdateModal);
+        document.getElementById('btnExportExcel').addEventListener('click', () => exportToExcel(false));
+        document.getElementById('btnDownloadTemplate').addEventListener('click', () => exportToExcel(true));
+
+        document.getElementById('btnSaveAll').addEventListener('click', async () => {
+          saveToLocalStorage();
+          if (gsheetUrl) {
+            await pushToGoogleSheets(false);
+          } else {
+            showToast(`บันทึกข้อมูลทั้งหมด (${allKols.length} รายชื่อ) ลงเครื่องเรียบร้อยแล้ว`, 'success');
+          }
+        });
+
+        document.getElementById('excelImportInput').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (f) await handleExcelImport(f);
+          e.target.value = '';
+        });
+
+        // Google Sheets Modal Controls
+        document.getElementById('gsheetAutoSyncToggle').addEventListener('change', (e) => {
+          autoSyncEnabled = e.target.checked;
+          localStorage.setItem(LS_KEYS.GSHEET_AUTOSYNC, String(autoSyncEnabled));
+          showToast(autoSyncEnabled ? 'เปิด Auto-Sync ขึ้น Google Sheets แล้ว' : 'ปิด Auto-Sync แล้ว (กดปุ่ม บันทึกทั้งหมด เพื่อซิงก์เอง)', 'info');
+        });
+
+        document.getElementById('btnTestAndPullSheet').addEventListener('click', async () => {
+          const inputUrl = document.getElementById('gsheetUrlInput').value.trim();
+          await pullFromGoogleSheets(inputUrl, true);
+        });
+
+        document.getElementById('btnPushToSheetNow').addEventListener('click', async () => {
+          const inputUrl = document.getElementById('gsheetUrlInput').value.trim();
+          if (!inputUrl) {
+            showToast('กรุณาวาง Google Apps Script Web App URL ก่อนครับ', 'warning');
+            return;
+          }
+          gsheetUrl = inputUrl;
+          localStorage.setItem(LS_KEYS.GSHEET_URL, gsheetUrl);
+          updateConnectionUI();
+          await pushToGoogleSheets(false);
+        });
+
+        document.getElementById('btnPushLocalAfterEmpty').addEventListener('click', async () => {
+          document.getElementById('gsheetEmptyPrompt').classList.add('hidden');
+          await pushToGoogleSheets(false);
+        });
+
+        document.getElementById('btnDisconnectSheet').addEventListener('click', () => {
+          gsheetUrl = '';
+          localStorage.removeItem(LS_KEYS.GSHEET_URL);
+          document.getElementById('gsheetUrlInput').value = '';
+          document.getElementById('gsheetEmptyPrompt').classList.add('hidden');
+          updateConnectionUI();
+          showToast('ยกเลิกการเชื่อมต่อ Google Sheets แล้ว (เปลี่ยนเป็นโหมดบันทึกในเครื่อง)', 'info');
+        });
+
+        document.getElementById('btnToggleGuide').addEventListener('click', () => {
+          const content = document.getElementById('gsheetGuideContent');
+          const arrow = document.getElementById('guideArrow');
+          const isHidden = content.classList.toggle('hidden');
+          arrow.textContent = isHidden ? '▼' : '▲';
+        });
+
+        document.getElementById('btnCopyAppsScript').addEventListener('click', () => {
+          copyToClipboard(GOOGLE_APPS_SCRIPT_CODE, 'คัดลอกโค้ด Google Apps Script เรียบร้อยแล้ว');
+        });
+
+        // RapidAPI Key Modal
+        document.getElementById('btnApiSettings').addEventListener('click', () => {
+          document.getElementById('apiKeyInput').value = rapidApiKey;
+          document.getElementById('apiSettingsModal').classList.remove('hidden');
+        });
+        document.getElementById('apiSettingsForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          rapidApiKey = document.getElementById('apiKeyInput').value.trim();
+          localStorage.setItem(LS_KEYS.API_KEY, rapidApiKey);
+          updateApiButtonUI();
+          document.getElementById('apiSettingsModal').classList.add('hidden');
+          showToast('บันทึก RapidAPI Key เรียบร้อยแล้ว', 'success');
+        });
+        document.getElementById('btnClearApiKey').addEventListener('click', () => {
+          rapidApiKey = '';
+          localStorage.removeItem(LS_KEYS.API_KEY);
+          document.getElementById('apiKeyInput').value = '';
+          updateApiButtonUI();
+          showToast('ลบ API Key แล้ว', 'info');
+        });
+
+        // Quick URL Checker
+        document.getElementById('btnCheckUrl').addEventListener('click', runQuickUrlCheck);
+        document.getElementById('quickUrlInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runQuickUrlCheck();
+          }
+        });
+        document.getElementById('btnClearUrl').addEventListener('click', () => {
+          document.getElementById('quickUrlInput').value = '';
+          document.getElementById('urlResultContainer').classList.add('hidden');
+          document.getElementById('btnClearUrl').classList.add('hidden');
+          quickCheckState = { parsed: null, matched: null, liveData: null };
+        });
+
+        // Search & Filters
+        ['searchInput', 'filterCategory', 'filterPlatform', 'filterTier', 'filterStatus', 'filterMaxBudget'].forEach((id) => {
+          const el = document.getElementById(id);
+          el.addEventListener('input', renderApp);
+          el.addEventListener('change', renderApp);
+        });
+
+        document.querySelectorAll('[data-quick-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.quickFilter;
+            activeQuickFilter = activeQuickFilter === val ? '' : val;
+            document.querySelectorAll('[data-quick-filter]').forEach((b) =>
+              b.classList.toggle('active', b.dataset.quickFilter === activeQuickFilter)
+            );
+            renderApp();
+          });
+        });
+
+        const resetFilters = () => {
+          document.getElementById('searchInput').value = '';
+          document.getElementById('filterCategory').value = '';
+          document.getElementById('filterPlatform').value = '';
+          document.getElementById('filterTier').value = '';
+          document.getElementById('filterStatus').value = '';
+          document.getElementById('filterMaxBudget').value = '';
+          activeQuickFilter = '';
+          document.querySelectorAll('[data-quick-filter]').forEach((b) => b.classList.remove('active'));
+          renderApp();
+        };
+        document.getElementById('btnResetFilters').addEventListener('click', resetFilters);
+        document.getElementById('btnResetFiltersEmpty').addEventListener('click', resetFilters);
+
+        // View Toggle
+        document.getElementById('btnViewCard').addEventListener('click', () => {
+          viewMode = 'card';
+          document.getElementById('btnViewCard').classList.add('active');
+          document.getElementById('btnViewTable').classList.remove('active');
+          renderApp();
+        });
+        document.getElementById('btnViewTable').addEventListener('click', () => {
+          viewMode = 'table';
+          document.getElementById('btnViewTable').classList.add('active');
+          document.getElementById('btnViewCard').classList.remove('active');
+          renderApp();
+        });
+
+        // Load & Clear Sample Data
+        const loadSamples = async () => {
+          let added = 0;
+          SAMPLE_KOLS.forEach((s) => {
+            if (!allKols.some((k) => k.id === s.id)) {
+              allKols.push(normalizeKol(s));
+              added++;
+            }
+          });
+          SAMPLE_CAMPAIGNS.forEach((c) => {
+            if (!allCampaigns.some((x) => x.id === c.id)) {
+              allCampaigns.push(normalizeCampaign(c));
+            }
+          });
+          await persistAll(false);
+          showToast(`โหลดข้อมูลตัวอย่าง ${added} รายชื่อเรียบร้อยแล้ว`, 'success');
+        };
+        document.getElementById('btnLoadSample').addEventListener('click', loadSamples);
+        document.getElementById('btnLoadSampleEmpty').addEventListener('click', loadSamples);
+
+        document.getElementById('btnClearSample').addEventListener('click', () => {
+          openConfirmModal('ลบข้อมูลตัวอย่างทั้งหมด?', 'ระบบจะลบเฉพาะข้อมูลตัวอย่าง 12 รายชื่อ ไม่กระทบข้อมูลจริงที่คุณเพิ่มไว้ครับ', async () => {
+            allKols = allKols.filter((k) => !k._sample);
+            allCampaigns = allCampaigns.filter((c) => !c._sample);
+            await persistAll(false);
+            showToast('ลบข้อมูลตัวอย่างเรียบร้อยแล้ว', 'info');
+          });
+        });
+
+        // Delegated Actions in Card & Table Views
+        document.getElementById('contentArea').addEventListener('click', (e) => {
+          const target = e.target.closest('[data-action]');
+          if (!target) return;
+          const action = target.dataset.action;
+          const id = target.dataset.id;
+          const kol = allKols.find((k) => k.id === id);
+          if (!kol) return;
+
+          if (action === 'detail') openDetailModal(id);
+          else if (action === 'edit') openKolFormModal(kol);
+          else if (action === 'update') updateSingleFollowers(id, target);
+          else if (action === 'copy') copyToClipboard(kol.contactInfo, `คัดลอกข้อมูลติดต่อของ ${kol.name} แล้ว`);
+          else if (action === 'outreach') openOutreachModal(id);
+          else if (action === 'delete') {
+            openConfirmModal(`ลบข้อมูล "${kol.name}"?`, 'การลบนี้จะลบประวัติแคมเปญของช่องนี้ด้วย คุณแน่ใจหรือไม่?', async () => {
+              allKols = allKols.filter((k) => k.id !== id);
+              allCampaigns = allCampaigns.filter((c) => c.kolId !== id);
+              await persistAll(false);
+              showToast('ลบรายชื่อเรียบร้อยแล้ว', 'info');
+            });
+          }
+        });
+
+        // Add/Edit KOL Form
+        document.getElementById('fFollowers').addEventListener('input', (e) => {
+          document.getElementById('fTierPreview').textContent = `ระดับ Tier อัตโนมัติ: ${calculateTier(e.target.value)}`;
+        });
+
+        document.getElementById('kolForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('formEditId').value;
+          const prevObj = editId ? allKols.find((k) => k.id === editId) : null;
+
+          const newRec = normalizeKol({
+            id: document.getElementById('fId').value.trim() || generateNextKolId(),
+            name: document.getElementById('fName').value.trim(),
+            type: document.getElementById('fType').value,
+            category: document.getElementById('fCategory').value.trim() || 'Lifestyle',
+            platform: document.getElementById('fPlatform').value,
+            url: document.getElementById('fUrl').value.trim(),
+            followers: Number(document.getElementById('fFollowers').value) || 0,
+            engagementRate: Number(document.getElementById('fER').value) || 0,
+            contactName: document.getElementById('fContactName').value.trim(),
+            contactChannel: document.getElementById('fContactChannel').value,
+            contactInfo: document.getElementById('fContactInfo').value.trim(),
+            rate: Number(document.getElementById('fRate').value) || 0,
+            deliverables: document.getElementById('fDeliverables').value.trim(),
+            status: document.getElementById('fStatus').value,
+            rating: Number(document.getElementById('fRating').value) || 3,
+            lastWorked: document.getElementById('fLastWorked').value,
+            notes: document.getElementById('fNotes').value.trim(),
+            followersUpdatedAt: prevObj?.followersUpdatedAt || '',
+            _sample: prevObj?._sample || false
+          });
+
+          if (editId) {
+            const idx = allKols.findIndex((k) => k.id === editId);
+            if (idx >= 0) allKols[idx] = newRec;
+            if (editId !== newRec.id) {
+              allCampaigns.forEach((c) => { if (c.kolId === editId) c.kolId = newRec.id; });
+            }
+          } else {
+            allKols.unshift(newRec);
+          }
+
+          document.getElementById('kolFormModal').classList.add('hidden');
+          await persistAll(false);
+          showToast(editId ? 'อัปเดตข้อมูล KOL เรียบร้อยแล้ว' : 'เพิ่มและบันทึก KOL ใหม่เรียบร้อยแล้ว', 'success');
+        });
+
+        // Detail Modal & Campaigns
+        document.getElementById('btnDetailUpdateFollowers').addEventListener('click', (e) => {
+          if (currentDetailKolId) updateSingleFollowers(currentDetailKolId, e.currentTarget);
+        });
+        document.getElementById('btnDetailOutreach').addEventListener('click', () => {
+          if (currentDetailKolId) openOutreachModal(currentDetailKolId);
+        });
+        document.getElementById('btnDetailEdit').addEventListener('click', () => {
+          const kol = allKols.find((k) => k.id === currentDetailKolId);
+          if (kol) {
+            document.getElementById('kolDetailModal').classList.add('hidden');
+            openKolFormModal(kol);
+          }
+        });
+        document.getElementById('btnDetailCopyContact').addEventListener('click', () => {
+          const kol = allKols.find((k) => k.id === currentDetailKolId);
+          if (kol) copyToClipboard(kol.contactInfo, `คัดลอกข้อมูลติดต่อของ ${kol.name} แล้ว`);
+        });
+
+        document.getElementById('campaignForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!currentDetailKolId) return;
+          const campDate = document.getElementById('cDate').value || new Date().toISOString().slice(0, 10);
+
+          const newCamp = normalizeCampaign({
+            id: 'CMP-' + Date.now(),
+            kolId: currentDetailKolId,
+            name: document.getElementById('cName').value.trim(),
+            date: campDate,
+            platform: document.getElementById('cPlatform').value,
+            deliverables: document.getElementById('cDeliverables').value.trim(),
+            cost: Number(document.getElementById('cCost').value) || 0,
+            views: Number(document.getElementById('cViews').value) || 0,
+            engagement: Number(document.getElementById('cEngagement').value) || 0,
+            link: document.getElementById('cLink').value.trim(),
+            feedback: document.getElementById('cFeedback').value.trim()
+          });
+
+          allCampaigns.unshift(newCamp);
+          const kolIdx = allKols.findIndex((k) => k.id === currentDetailKolId);
+          if (kolIdx >= 0) allKols[kolIdx].lastWorked = campDate;
+
+          document.getElementById('campaignForm').reset();
+          await persistAll(false);
+          openDetailModal(currentDetailKolId);
+          showToast('บันทึกประวัติแคมเปญเรียบร้อยแล้ว', 'success');
+        });
+
+        document.getElementById('campaignTableContainer').addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-del-camp]');
+          if (!btn || !currentDetailKolId) return;
+          const campId = btn.dataset.delCamp;
+          allCampaigns = allCampaigns.filter((c) => c.id !== campId);
+          await persistAll(false);
+          openDetailModal(currentDetailKolId);
+          showToast('ลบประวัติแคมเปญแล้ว', 'info');
+        });
+
+        // Outreach Modal
+        document.getElementById('tabOutreachRepeat').addEventListener('click', () => {
+          currentOutreachTab = 'repeat';
+          renderOutreachText();
+        });
+        document.getElementById('tabOutreachFirst').addEventListener('click', () => {
+          currentOutreachTab = 'first';
+          renderOutreachText();
+        });
+        document.getElementById('btnCopyOutreach').addEventListener('click', () => {
+          copyToClipboard(document.getElementById('outreachTextarea').value, 'คัดลอกข้อความทักติดต่องานแล้ว');
+        });
+
+        // Manual Followers Modal
+        document.getElementById('btnManualOpenApi').addEventListener('click', () => {
+          document.getElementById('manualUpdateModal').classList.add('hidden');
+          document.getElementById('apiKeyInput').value = rapidApiKey;
+          document.getElementById('apiSettingsModal').classList.remove('hidden');
+        });
+        document.getElementById('manualUpdateForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('mKolId').value;
+          const idx = allKols.findIndex((k) => k.id === id);
+          if (idx < 0) return;
+
+          const oldVal = Number(allKols[idx].followers) || 0;
+          const newVal = Number(document.getElementById('mNewFollowers').value) || 0;
+          const diff = newVal - oldVal;
+          const diffStr = diff > 0 ? `+${formatNumber(diff)}` : diff < 0 ? formatNumber(diff) : 'เท่าเดิม';
+
+          allKols[idx] = {
+            ...allKols[idx],
+            followers: newVal,
+            followersUpdatedAt: new Date().toISOString()
+          };
+          document.getElementById('manualUpdateModal').classList.add('hidden');
+          await persistAll(false);
+          showToast(`อัปเดต ${allKols[idx].name}: ${formatNumber(oldVal)} → ${formatNumber(newVal)} (${diffStr})`, 'success');
+          if (currentDetailKolId === id && !document.getElementById('kolDetailModal').classList.contains('hidden')) {
+            openDetailModal(id);
+          }
+        });
+
+        // Bulk Update Modal
+        document.getElementById('btnBulkOpenApi').addEventListener('click', () => {
+          document.getElementById('bulkUpdateModal').classList.add('hidden');
+          document.getElementById('apiKeyInput').value = rapidApiKey;
+          document.getElementById('apiSettingsModal').classList.remove('hidden');
+        });
+        document.getElementById('btnStartBulk').addEventListener('click', startBulkUpdate);
+        document.getElementById('btnStopBulk').addEventListener('click', () => { bulkCancelled = true; });
+        const closeBulk = () => {
+          if (bulkRunning) bulkCancelled = true;
+          document.getElementById('bulkUpdateModal').classList.add('hidden');
+        };
+        document.getElementById('btnCloseBulk').addEventListener('click', closeBulk);
+        document.getElementById('btnDoneBulk').addEventListener('click', closeBulk);
+
+        // Confirm Modal
+        document.getElementById('btnConfirmOk').addEventListener('click', async () => {
+          document.getElementById('confirmModal').classList.add('hidden');
+          if (typeof confirmCallback === 'function') {
+            await confirmCallback();
+            confirmCallback = null;
+          }
+        });
+
+        // Global Modal Close
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+          });
+        });
+        document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+          bd.addEventListener('click', (e) => {
+            if (e.target === bd) {
+              if (bd.id === 'bulkUpdateModal' && bulkRunning) bulkCancelled = true;
+              bd.classList.add('hidden');
+            }
+          });
+        });
+      }
+
+      // Boot App
+      bindEvents();
+      loadInitialState();
+    })();
+  </script>
+</body>
+</html>
